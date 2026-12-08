@@ -70,8 +70,10 @@ def main() -> int:
                 [day.name, f.name, hashlib.sha256(data).hexdigest(), len(data),
                  data.decode("utf-8")],
             )
-            if f.name in CSV_FILES:
-                table = CSV_FILES[f.name]
+            # the ledger may arrive as several files per day (account_history_<HHMMSS>.csv)
+            csv_name = "account_history.csv" if re.match(r"account_history(_\d+)?\.csv$", f.name) else f.name
+            if csv_name in CSV_FILES:
+                table = CSV_FILES[csv_name]
                 rel = con.read_csv(str(f), all_varchar=True, header=True)
                 cols = ", ".join(f'"{c}" as {snake(c)}' for c in rel.columns)
                 sql = (f"select '{day.name}'::date as _file_date, {cols} "

@@ -1,7 +1,9 @@
 // ==UserScript==
 // @name         virtualCEO collector
 // @namespace    https://github.com/gautamprasadwork/virtualCEO
-// @version      0.1.0
+// @version      0.2.0
+// @updateURL    https://raw.githubusercontent.com/gautamprasadwork/virtualCEO/main/collector/virtualceo-collector.user.js
+// @downloadURL  https://raw.githubusercontent.com/gautamprasadwork/virtualCEO/main/collector/virtualceo-collector.user.js
 // @description  Once a day (after the game's daily close), exports your company's books from Sim Companies and commits them to your GitHub repo.
 // @match        https://www.simcompanies.com/*
 // @grant        GM_xmlhttpRequest
@@ -27,7 +29,7 @@
  */
 (function () {
   'use strict';
-  const VERSION = '0.1.0';
+  const VERSION = '0.2.0';
   const TZ = 'Europe/Warsaw';
   const READY_HOUR = 5;                       // game closes the day ~02:10 Warsaw; 05:00 is safely after
   const cfg = {
@@ -90,7 +92,9 @@
     const header = lines.shift();
     const since = lastTs ? new Date(Date.parse(lastTs) - 3 * 864e5).toISOString() : '';
     const keep = since ? lines.filter((l) => (l.split(',')[1] || '') >= since) : lines;
-    files['account_history.csv'] = [header, ...keep].join('\r\n') + '\r\n';
+    // unique name per run, so a second run on the same day never overwrites the first
+    const runId = new Date().toISOString().slice(11, 19).replace(/:/g, '');
+    files[`account_history_${runId}.csv`] = [header, ...keep].join('\r\n') + '\r\n';
     const maxTs = lines.map((l) => l.split(',')[1]).sort().pop() || lastTs;
     await jitter();
 
@@ -158,7 +162,9 @@
 
   let busy = false;
   async function run(trigger) {
-    if (busy) return; busy = true;
+    if (busy) return;
+    if (trigger === 'auto' && GM_getValue('lastRunDate', '') === warsawDate()) return; // already done today
+    busy = true;
     try { await collect(trigger); } catch (e) { status('✗ ' + e.message); } finally { busy = false; }
   }
 
