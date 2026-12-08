@@ -1,0 +1,12 @@
+warehouse/*.duckdb
+warehouse/*.wal
+transform/target/
+transform/logs/
+transform/dbt_packages/
+dashboard/node_modules/
+dashboard/.evidence/
+dashboard/build/
+__pycache__/
+transform/.user.yml
+dashboard/dist/
+dashboard/src/.observablehq/

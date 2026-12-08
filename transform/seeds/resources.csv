@@ -1,0 +1,150 @@
+resource_id,resource_name,sector
+1,"Power",Energy
+2,"Water",Resources
+3,"Apples",Agriculture
+4,"Oranges",Agriculture
+5,"Grapes",Agriculture
+6,"Grain",Agriculture
+7,"Steak",Food
+8,"Sausages",Food
+9,"Eggs",Food
+10,"Crude oil",Energy
+11,"Petrol",Energy
+12,"Diesel",Energy
+13,"Transport",Resources
+14,"Minerals",Resources
+15,"Bauxite",Resources
+16,"Silicon",Resources
+17,"Chemicals",Resources
+18,"Aluminium",Resources
+19,"Plastic",Resources
+20,"Processors",Electronics
+21,"Electronic components",Electronics
+22,"Batteries",Electronics
+23,"Displays",Electronics
+24,"Smart phones",Electronics
+25,"Tablets",Electronics
+26,"Laptops",Electronics
+27,"Monitors",Electronics
+28,"Televisions",Electronics
+29,"Plant research",Research
+30,"Energy research",Research
+31,"Mining research",Research
+32,"Electronics research",Research
+33,"Breeding research",Research
+34,"Chemistry research",Research
+35,"Software",Research
+40,"Cotton",Agriculture
+41,"Fabric",Fashion
+42,"Iron ore",Resources
+43,"Steel",Resources
+44,"Sand",Resources
+45,"Glass",Resources
+46,"Leather",Fashion
+47,"On-board computer",Automotive
+48,"Electric motor",Automotive
+49,"Luxury car interior",Automotive
+50,"Basic interior",Automotive
+51,"Car body",Automotive
+52,"Combustion engine",Automotive
+53,"Economy e-car",Automotive
+54,"Luxury e-car",Automotive
+55,"Economy car",Automotive
+56,"Luxury car",Automotive
+57,"Truck",Automotive
+58,"Automotive research",Research
+59,"Fashion research",Research
+60,"Underwear",Fashion
+61,"Gloves",Fashion
+62,"Dress",Fashion
+63,"Stiletto heel",Fashion
+64,"Handbags",Fashion
+65,"Sneakers",Fashion
+66,"Seeds",Agriculture
+67,"Xmas crackers",Seasonal
+68,"Gold ore",Resources
+69,"Golden bars",Resources
+70,"Luxury watch",Fashion
+71,"Necklace",Fashion
+72,"Sugarcane",Agriculture
+73,"Ethanol",Energy
+74,"Methane",Energy
+75,"Carbon fibers",Resources
+76,"Carbon composite",Resources
+77,"Fuselage",Aerospace
+78,"Wing",Aerospace
+79,"High grade e-comps",Electronics
+80,"Flight computer",Aerospace
+81,"Cockpit",Aerospace
+82,"Attitude control",Aerospace
+83,"Rocket fuel",Energy
+84,"Propellant tank",Aerospace
+85,"Solid fuel booster",Aerospace
+86,"Rocket engine",Aerospace
+87,"Heat shield",Aerospace
+88,"Ion drive",Aerospace
+89,"Jet engine",Aerospace
+90,"Sub-orbital 2nd stage",Aerospace
+91,"Sub-orbital rocket",Aerospace
+92,"Orbital booster",Aerospace
+93,"Starship",Aerospace
+94,"BFR",Aerospace
+95,"Jumbo jet",Aerospace
+96,"Luxury jet",Aerospace
+97,"Single engine plane",Aerospace
+98,"Quadcopter",Electronics
+99,"Satellite",Aerospace
+100,"Aerospace research",Research
+101,"Reinforced concrete",Construction
+102,"Bricks",Construction
+103,"Cement",Construction
+104,"Clay",Construction
+105,"Limestone",Construction
+106,"Wood",Construction
+107,"Beams",Construction
+108,"Planks",Construction
+109,"Windows",Construction
+110,"Tools",Construction
+111,"Construction units",Construction
+112,"Bulldozer",Electronics
+113,"Materials research",Research
+114,"Robots",Electronics
+115,"Cows",Agriculture
+116,"Pigs",Agriculture
+117,"Milk",Food
+118,"Coffee beans",Agriculture
+119,"Coffee powder",Food
+120,"Vegetables",Agriculture
+121,"Bread",Food
+122,"Cheese",Food
+123,"Apple pie",Food
+124,"Orange juice",Food
+125,"Apple cider",Food
+126,"Ginger beer",Food
+127,"Frozen pizza",Food
+128,"Pasta",Food
+129,"Hamburger",Food
+130,"Lasagna",Food
+131,"Meat balls",Food
+132,"Cocktails",Food
+133,"Flour",Food
+134,"Butter",Food
+135,"Sugar",Food
+136,"Cocoa",Agriculture
+137,"Dough",Food
+138,"Sauce",Food
+139,"Fodder",Agriculture
+140,"Chocolate",Food
+141,"Vegetable oil",Food
+142,"Salad",Food
+143,"Samosa",Food
+144,"Xmas ornament",Seasonal
+145,"Recipes",Research
+146,"Pumpkin",Seasonal
+147,"Jack o'lantern",Seasonal
+148,"Witch costume",Seasonal
+149,"Pumpkin soup",Food
+150,"Tree",Seasonal
+151,"Easter bunny",Seasonal
+152,"Ramadan sweets",Seasonal
+153,"Chocolate icecream",Seasonal

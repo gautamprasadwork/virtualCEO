@@ -1,0 +1,19 @@
+version: 2
+sources:
+  - name: bronze
+    schema: bronze
+    description: Raw game exports loaded verbatim by pipeline/load_bronze.py (all columns text).
+    tables:
+      - name: raw_file
+        description: Every collected file stored word for word, with sha256.
+      - name: account_history
+        description: Transaction ledger CSV (/csv/account-history). Full history in every file.
+      - name: income_statement
+      - name: balance_sheet
+      - name: cashflow_statement
+      - name: warehouse
+        description: Inventory by resource and quality with cost breakdown (/csv/warehouse).
+      - name: past_finances
+        description: Daily rank and company value (JSON).
+      - name: executives
+      - name: company

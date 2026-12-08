@@ -1,0 +1,179 @@
+// ==UserScript==
+// @name         virtualCEO collector
+// @namespace    https://github.com/gautamprasadwork/virtualCEO
+// @version      0.1.0
+// @description  Once a day (after the game's daily close), exports your company's books from Sim Companies and commits them to your GitHub repo.
+// @match        https://www.simcompanies.com/*
+// @grant        GM_xmlhttpRequest
+// @grant        GM_getValue
+// @grant        GM_setValue
+// @grant        GM_registerMenuCommand
+// @connect      api.github.com
+// @run-at       document-idle
+// ==/UserScript==
+
+/*
+ * What it does
+ *   1. Reads your own exports from the game (same files as the csv links in HQ):
+ *      ledger, income statement, balance sheet, cash flow, warehouse,
+ *      rank/company value history, executives, admin overhead.
+ *   2. Commits them as ONE commit to data/raw/<date>/ in your repo (GitHub Git Data API).
+ *
+ * Safety
+ *   - Read-only towards the game; ~9 GET requests once a day, spaced 1.5-3 s apart.
+ *   - The GitHub token lives in Tampermonkey storage (not the page), only sent to api.github.com.
+ *   - Ledger: first run uploads the full history, later runs only the last 3 days
+ *     (the pipeline de-duplicates on transaction id).
+ */
+(function () {
+  'use strict';
+  const VERSION = '0.1.0';
+  const TZ = 'Europe/Warsaw';
+  const READY_HOUR = 5;                       // game closes the day ~02:10 Warsaw; 05:00 is safely after
+  const cfg = {
+    owner: GM_getValue('owner', 'gautamprasadwork'),
+    repo: GM_getValue('repo', 'virtualCEO'),
+    branch: GM_getValue('branch', 'main'),
+    token: GM_getValue('token', ''),
+  };
+
+  // ---------- helpers ----------
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const jitter = () => sleep(1500 + Math.random() * 1500);
+  const warsawDate = (d = new Date()) => new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(d);
+  const warsawHour = () => +new Intl.DateTimeFormat('en-GB', { timeZone: TZ, hour: '2-digit', hour12: false }).format(new Date());
+
+  async function game(path, as = 'text') {
+    const r = await fetch(path, { credentials: 'include' });
+    if (!r.ok) throw new Error(`${path} -> HTTP ${r.status}`);
+    return as === 'json' ? r.json() : r.text();
+  }
+
+  function gh(method, path, body) {
+    return new Promise((resolve, reject) => {
+      GM_xmlhttpRequest({
+        method,
+        url: `https://api.github.com/repos/${cfg.owner}/${cfg.repo}${path}`,
+        headers: {
+          Authorization: `Bearer ${cfg.token}`,
+          Accept: 'application/vnd.github+json',
+          'X-GitHub-Api-Version': '2022-11-28',
+          'Content-Type': 'application/json',
+        },
+        data: body ? JSON.stringify(body) : undefined,
+        onload: (r) => (r.status >= 200 && r.status < 300)
+          ? resolve(JSON.parse(r.responseText || '{}'))
+          : reject(new Error(`GitHub ${method} ${path} -> ${r.status} ${r.responseText.slice(0, 200)}`)),
+        onerror: () => reject(new Error(`GitHub ${method} ${path} network error`)),
+      });
+    });
+  }
+
+  // ---------- collect ----------
+  async function collect(trigger) {
+    if (!cfg.token) { status('⚠ set GitHub token (Tampermonkey menu)'); return; }
+    status('collecting…');
+    const day = warsawDate();
+    const files = {};
+
+    const auth = await game('/api/v3/companies/auth-data/', 'json');
+    const id = auth.authCompany?.companyId ?? auth.companyId;
+    const company = auth.authCompany?.company ?? auth.company;
+    const realm = auth.authCompany?.realmId ?? auth.realmId ?? 0;
+    if (!id) throw new Error('not logged in');
+    await jitter();
+
+    // ledger: full on first run, otherwise the last 3 days (overlap is de-duplicated downstream)
+    const ledger = await game(`/csv/account-history/${id}/`);
+    const lastTs = GM_getValue('lastLedgerTs', '');
+    const lines = ledger.split(/\r?\n/).filter(Boolean);
+    const header = lines.shift();
+    const since = lastTs ? new Date(Date.parse(lastTs) - 3 * 864e5).toISOString() : '';
+    const keep = since ? lines.filter((l) => (l.split(',')[1] || '') >= since) : lines;
+    files['account_history.csv'] = [header, ...keep].join('\r\n') + '\r\n';
+    const maxTs = lines.map((l) => l.split(',')[1]).sort().pop() || lastTs;
+    await jitter();
+
+    for (const [name, path] of [
+      ['income_statement.csv', '/csv/income-statement/'],
+      ['balance_sheet.csv', '/csv/balance-sheet/'],
+      ['cashflow_statement.csv', '/csv/cashflow-statement/'],
+      ['warehouse.csv', '/csv/warehouse/'],
+    ]) { files[name] = await game(path); await jitter(); }
+
+    files['past_finances.json'] = JSON.stringify(await game('/api/v3/companies/me/past-finances/', 'json'));
+    await jitter();
+
+    const ex = await game(`/api/v3/companies/${id}/executives/`, 'json');
+    files['executives.json'] = JSON.stringify((ex.executives || []).map((e) => ({
+      id: e.id, name: e.name, age: e.age, salary: e.salary, skills: e.skills,
+      position: e.currentWorkHistory?.position ?? null,
+      start: e.currentWorkHistory?.start?.slice(0, 19) ?? null,
+    })));
+    await jitter();
+
+    const ao = +(await game('/api/v2/companies/me/administration-overhead/'));
+    files['company.json'] = JSON.stringify({
+      company_id: id, company, realm_id: realm, collected_at: new Date().toISOString(),
+      admin_overhead_base: ao, sales_modifier: auth.authCompany?.salesModifier ?? null,
+      production_modifier: auth.authCompany?.productionModifier ?? null,
+      eva_rank: auth.authCompany?.evaRank ?? null, level: auth.authCompany?.level ?? null,
+      cash_now: auth.authCompany?.money ?? null, trigger, collector_version: VERSION,
+    });
+
+    status('uploading…');
+    const sha = await commit(day, files, `data: ${day} (${keep.length} ledger rows, ${trigger})`);
+    GM_setValue('lastRunDate', day);
+    GM_setValue('lastLedgerTs', maxTs);
+    status(`✓ ${day} · ${sha.slice(0, 7)}`);
+  }
+
+  // one commit with all files: ref -> base tree -> new tree -> commit -> move ref
+  async function commit(day, files, message) {
+    const ref = await gh('GET', `/git/ref/heads/${cfg.branch}`);
+    const parent = await gh('GET', `/git/commits/${ref.object.sha}`);
+    const tree = await gh('POST', '/git/trees', {
+      base_tree: parent.tree.sha,
+      tree: Object.entries(files).map(([name, content]) => ({
+        path: `data/raw/${day}/${name}`, mode: '100644', type: 'blob', content,
+      })),
+    });
+    const c = await gh('POST', '/git/commits', { message, tree: tree.sha, parents: [ref.object.sha] });
+    await gh('PATCH', `/git/refs/heads/${cfg.branch}`, { sha: c.sha });
+    return c.sha;
+  }
+
+  // ---------- UI ----------
+  let badge;
+  function status(t) { if (badge) badge.textContent = `virtualCEO ${t}`; console.log('[virtualCEO]', t); }
+  function ui() {
+    badge = document.createElement('button');
+    badge.style.cssText = 'position:fixed;left:8px;bottom:64px;z-index:99999;font:12px system-ui;' +
+      'padding:4px 8px;border-radius:6px;border:1px solid #9bb;background:#f4fbfb;color:#164;cursor:pointer;opacity:.85';
+    badge.title = 'Click to collect now';
+    badge.onclick = () => run('manual');
+    document.body.appendChild(badge);
+    status(`last: ${GM_getValue('lastRunDate', 'never')}`);
+  }
+
+  let busy = false;
+  async function run(trigger) {
+    if (busy) return; busy = true;
+    try { await collect(trigger); } catch (e) { status('✗ ' + e.message); } finally { busy = false; }
+  }
+
+  GM_registerMenuCommand('Set GitHub token', () => {
+    const t = prompt('Fine-grained token (Contents: read & write on virtualCEO only):', '');
+    if (t) { GM_setValue('token', t.trim()); cfg.token = t.trim(); status('token saved'); }
+  });
+  GM_registerMenuCommand('Collect now', () => run('manual'));
+  GM_registerMenuCommand('Reset (next run uploads full ledger)', () => {
+    GM_setValue('lastLedgerTs', ''); GM_setValue('lastRunDate', ''); status('reset');
+  });
+
+  ui();
+  // automatic daily run: after 05:00 Warsaw, once per day, short random delay after page load
+  if (warsawHour() >= READY_HOUR && GM_getValue('lastRunDate', '') !== warsawDate()) {
+    setTimeout(() => run('auto'), 20000 + Math.random() * 40000);
+  }
+})();

@@ -1,0 +1,14 @@
+category,category_group,cashflow_section,description
+sales,operating,From retail,Retail sales from your own buildings
+contract,operating,From customers / To suppliers,Player-to-player contracts (sign = direction)
+market,operating,From exchange / To exchange,Exchange buys and filled sell orders
+production,operating,To suppliers,Production and nurturing costs
+fees,operating,For fees,Exchange listing fees
+taxes,operating,For accounting,Accounting overhead charge (often 0)
+executive salaries,operating,To executives,Daily executive pay
+executive training,operating,To executives,Executive training
+executive poaching,operating,To executives,Agency / poaching fees
+interest,financing,For interest,Bond interest paid
+own bonds,financing,Bonds,Bonds you issued
+construction,investing,Construction,Building construction and upgrades
+game,other,From game,Achievements and game rewards

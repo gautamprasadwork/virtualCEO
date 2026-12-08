@@ -1,0 +1,55 @@
+---
+title: Data quality
+---
+
+```js
+import {rows, usd} from "./components/util.js";
+const status = await FileAttachment("data/pipeline_status.json").json();
+const rec = rows(await FileAttachment("data/reconciliation.parquet").parquet());
+```
+
+# Data quality & pipeline
+
+Every number on this site is rebuilt daily from raw game exports. Before publishing, the pipeline runs automated tests; the most important one checks that **the transaction ledger reconciles to the game's own cash-flow statement, to the dollar, for every game day.**
+
+<div class="grid grid-cols-4">
+  <div class="card"><h2>Tests passing</h2><span class="big">${status.tests.filter((t) => t.status === "pass").length} / ${status.tests.length}</span></div>
+  <div class="card"><h2>Ledger transactions</h2><span class="big">${status.ledger_rows.toLocaleString()}</span><br>${status.ledger_from?.slice(0, 10)} → ${status.ledger_to?.slice(0, 10)}</div>
+  <div class="card"><h2>Raw files stored</h2><span class="big">${status.raw_files}</span><br>${status.collection_days} collection day(s)</div>
+  <div class="card"><h2>Last collection</h2><span class="big">${status.last_collection}</span></div>
+</div>
+
+## Ledger vs. cash-flow statement (difference should be 0)
+
+```js
+Inputs.table(rec, {
+  columns: ["report_date", "has_ledger", "diff_retail", "diff_customers", "diff_suppliers", "diff_to_exchange", "diff_executives", "diff_interest", "diff_total"],
+  header: {report_date: "Game day", has_ledger: "Ledger loaded", diff_retail: "Retail", diff_customers: "Customers", diff_suppliers: "Suppliers", diff_to_exchange: "Exchange", diff_executives: "Executives", diff_interest: "Interest", diff_total: "All lines"},
+  format: {diff_retail: usd, diff_customers: usd, diff_suppliers: usd, diff_to_exchange: usd, diff_executives: usd, diff_interest: usd, diff_total: usd},
+  sort: "report_date", reverse: true
+})
+```
+
+## Test results
+
+```js
+Inputs.table(status.tests, {sort: "status"})
+```
+
+## How it works
+
+```
+Sim Companies (your logged-in browser)
+  └─ userscript collector — once a day after 05:00 Warsaw, 9 read-only requests
+       └─ one git commit → data/raw/<date>/  (CSV + JSON, never edited)
+            └─ GitHub Actions
+                 ├─ load_bronze.py  → DuckDB bronze (verbatim, incl. full file text)
+                 ├─ dbt  → silver (typed, de-duplicated) → gold (star schema) → marts (KPIs)
+                 ├─ dbt test  → reconciliation & integrity checks (publish blocked on failure)
+                 └─ Observable Framework → static site on GitHub Pages
+```
+
+## Explore further
+
+- [Data lineage & column docs (dbt)](./dbt-docs/index.html): every table, column and test, with the graph from raw files to reports.
+- [Download the warehouse](./download/virtualceo.duckdb): the full DuckDB database. Open it with `duckdb virtualceo.duckdb` and query `marts.mart_kpi_daily`.

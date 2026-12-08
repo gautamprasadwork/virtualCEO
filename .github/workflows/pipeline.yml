@@ -1,0 +1,73 @@
+name: pipeline
+
+# Runs when the collector commits new raw data, on code changes, daily as a safety net, or by hand.
+on:
+  push:
+    branches: [main]
+    paths: ["data/raw/**", "pipeline/**", "transform/**", "dashboard/**", "requirements.txt", ".github/workflows/**"]
+  schedule:
+    - cron: "30 5 * * *"        # 06:30 Warsaw (winter)
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pipeline
+  cancel-in-progress: true
+
+env:
+  VCEO_DB: ${{ github.workspace }}/warehouse/virtualceo.duckdb
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12", cache: pip }
+      - run: pip install -r requirements.txt
+
+      - name: Bronze - load raw files
+        run: python pipeline/load_bronze.py --db "$VCEO_DB"
+
+      - name: Silver/Gold/Marts - dbt run
+        working-directory: transform
+        run: dbt seed --profiles-dir . && dbt run --profiles-dir .
+
+      - name: Data quality - dbt test (blocks publishing on failure)
+        working-directory: transform
+        run: dbt test --profiles-dir .
+
+      - name: Lineage docs
+        working-directory: transform
+        run: dbt docs generate --profiles-dir . --static
+
+      - uses: actions/setup-node@v4
+        with: { node-version: 20, cache: npm, cache-dependency-path: dashboard/package-lock.json }
+
+      - name: Dashboard - build static site
+        working-directory: dashboard
+        run: npm ci && npm run build
+
+      - name: Add lineage docs and the warehouse file to the site
+        run: |
+          mkdir -p dashboard/dist/dbt-docs dashboard/dist/download
+          cp transform/target/static_index.html dashboard/dist/dbt-docs/index.html
+          cp "$VCEO_DB" dashboard/dist/download/virtualceo.duckdb
+
+      - uses: actions/upload-pages-artifact@v3
+        with: { path: dashboard/dist }
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

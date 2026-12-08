@@ -1,0 +1,56 @@
+version: 2
+models:
+  - name: stg_ledger
+    description: Typed, de-duplicated ledger with partner, side, resource and game day.
+    columns:
+      - name: transaction_id
+        tests: [unique, not_null]
+      - name: report_date
+        tests: [not_null]
+      - name: side
+        tests:
+          - accepted_values: {values: ['buy', 'sell']}
+  - name: fct_ledger
+    columns:
+      - name: transaction_id
+        tests: [unique, not_null]
+      - name: category
+        tests:
+          - relationships: {to: ref('dim_category'), field: category}
+      - name: partner_key
+        tests:
+          - relationships: {to: ref('dim_partner'), field: partner_key}
+  - name: fct_contract
+    columns:
+      - name: transaction_id
+        tests: [unique, not_null]
+      - name: resource_id
+        tests:
+          - not_null
+          - relationships: {to: ref('dim_resource'), field: resource_id}
+      - name: side
+        tests:
+          - not_null
+          - accepted_values: {values: ['buy', 'sell']}
+  - name: fct_retail_sale
+    columns:
+      - name: resource_id
+        tests: [not_null]
+      - name: units_est
+        tests: [not_null]
+  - name: dim_partner
+    columns:
+      - name: partner_key
+        tests: [unique, not_null]
+  - name: dim_resource
+    columns:
+      - name: resource_id
+        tests: [unique, not_null]
+  - name: fct_inventory_snapshot
+    columns:
+      - name: resource_id
+        tests: [not_null]
+  - name: mart_kpi_daily
+    columns:
+      - name: report_date
+        tests: [unique, not_null]

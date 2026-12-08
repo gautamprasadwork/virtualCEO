@@ -1,0 +1,7 @@
+virtualceo:
+  target: dev
+  outputs:
+    dev:
+      type: duckdb
+      path: "{{ env_var('VCEO_DB', '../warehouse/virtualceo.duckdb') }}"
+      threads: 4
