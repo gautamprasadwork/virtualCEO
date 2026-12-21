@@ -1,0 +1,59 @@
+@import url("observablehq:default.css");
+@import url("observablehq:theme-air.css");
+
+:root { --theme-foreground-focus: #16424C; }
+.brand { display: flex; align-items: center; gap: 10px; }
+.brand svg { flex: none; border-radius: 9px; }
+.brand b { display: block; font-size: 15px; letter-spacing: .02em; }
+.brand span { display: block; font-size: 12px; color: var(--theme-foreground-muted); }
+.product { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.product svg { flex: none; }
+.product small { color: var(--theme-foreground-muted); }
+.card h2 { font-size: 13px; color: var(--theme-foreground-muted); }
+.big { font-size: 26px; font-weight: 700; }
+.card { overflow: hidden; }
+
+/* Filter bar (same on every page) */
+.filter-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 8px 14px; margin: 0 0 1rem;
+  background: var(--theme-background-alt); border: 1px solid var(--theme-foreground-faintest); border-radius: 10px;
+  position: sticky; top: 0; z-index: 5; }
+.filter-bar > div { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 20px; flex: 1; }
+.filter-bar form { width: auto; max-width: none; margin: 0; display: flex; align-items: center; gap: 6px; --label-width: auto; }
+.filter-bar form > label { width: auto; padding: 0; color: var(--theme-foreground-muted); font-size: 13px; }
+.filter-bar form > div, .filter-bar form > select { width: auto; flex: none; }
+.filter-bar input[type=text] { width: 150px; }
+.filter-reset, .csv-button, .run-button { font: inherit; font-size: 13px; padding: 5px 12px; min-height: 32px; border-radius: 7px;
+  border: 1px solid var(--theme-foreground-faint); background: var(--theme-background); cursor: pointer; }
+.filter-reset:hover, .csv-button:hover { border-color: var(--theme-foreground-focus); }
+
+/* Tables with a CSV button */
+.data-table { margin: .5rem 0 1rem; }
+.table-tools { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 6px;
+  font-size: 13px; color: var(--theme-foreground-muted); }
+
+/* Click-to-drill */
+.pickable { cursor: pointer; }
+.drill-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; font-weight: 600; margin-bottom: 8px; }
+.hint { color: var(--theme-foreground-muted); font-size: 14px; }
+
+/* SQL console */
+.sql-console { border: 1px solid var(--theme-foreground-faint); border-radius: 10px; overflow: hidden; margin: .5rem 0 1rem; }
+.sql-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 8px 12px; background: var(--theme-background-alt); }
+.sql-toolbar form { flex: 1 1 280px; }
+.sql-toolbar .hint { font-size: 12px; }
+.run-button { background: #16424C; border-color: #16424C; color: #fff; font-weight: 600; }
+.run-button:hover { background: #0C2A31; }
+.sql-editor { display: block; width: 100%; box-sizing: border-box; border: 0; border-top: 1px solid var(--theme-foreground-faintest);
+  padding: 12px 14px; font: 13px/1.55 var(--monospace); resize: vertical; background: var(--theme-background); color: var(--theme-foreground); }
+.sql-editor:focus { outline: 2px solid var(--theme-foreground-focus); outline-offset: -2px; }
+.sql-error { border: 1px solid #c53030; background: #fff5f5; color: #742a2a; border-radius: 8px; padding: 10px 14px; }
+.sql-error pre { white-space: pre-wrap; margin: 6px 0 0; font-size: 12px; }
+.schema-browser h3 { margin: 1.2rem 0 .4rem; }
+.schema-browser h3 small, .schema-browser summary small { color: var(--theme-foreground-muted); font-weight: 400; }
+.schema-browser details { border-bottom: 1px solid var(--theme-foreground-faintest); padding: 5px 0; }
+.schema-browser summary { cursor: pointer; }
+.schema-browser summary a { font-family: var(--monospace); font-size: 14px; }
+.schema-browser .desc { color: var(--theme-foreground-muted); font-size: 13px; }
+.schema-browser table.cols { margin: 6px 0 6px 18px; font-size: 13px; max-width: 900px; }
+.schema-browser td { padding: 2px 10px 2px 0; vertical-align: top; }
+.schema-browser td.type { color: var(--theme-foreground-muted); font-family: var(--monospace); font-size: 12px; white-space: nowrap; }

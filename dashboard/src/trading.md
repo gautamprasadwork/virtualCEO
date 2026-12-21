@@ -3,71 +3,137 @@ title: Trading
 ---
 
 ```js
-import {rows, usd, usdShort, pct0, num, dateRange, inRange} from "./components/util.js";
+import {rows, usd, usdShort, pct0, num, day, dateAxis, moneyAxis, MONEY_MARGIN, productCell, productBars, shortDate, dataTable, pickable, drillHeader} from "./components/util.js";
+import {filterBar, applyFilters, filterLabel} from "./components/filters.js";
+import {SECTOR_COLOR} from "./components/icons.js";
 const allContracts = rows(await FileAttachment("data/contracts.parquet").parquet());
 const allLots = rows(await FileAttachment("data/trade_lots.parquet").parquet());
+const allExchange = rows(await FileAttachment("data/exchange.parquet").parquet());
+```
+
+```js
+// The bar or dot the reader clicked (null = nothing selected).
+const pick = Mutable(null);
+const setPick = (v) => (pick.value = v);
 ```
 
 # Trading desk
 
-Player-to-player contracts: **buy** = goods received, **sell** = goods delivered. Prices are what was actually signed, not chat quotes.
+Player-to-player contracts (**buy** = goods received, **sell** = goods delivered) and trades on the public exchange, for every product. Prices are what was actually signed. **Click a bar or a dot** to see the deals behind it.
 
 ```js
-const range = view(dateRange(allContracts.map((d) => d.report_date)));
+const f = view(filterBar({
+  days: allContracts.map((d) => d.report_day).concat(allExchange.map((d) => d.report_day)),
+  products: allContracts.map((d) => d.resource_name).concat(allExchange.map((d) => d.resource_name)),
+  qualities: allContracts.map((d) => d.quality), partners: true}));
 ```
 
 ```js
-const c = allContracts.filter((d) => inRange(d.report_date, range));
-const lots = allLots.filter((d) => inRange(d.sold_date, range));
+f, setPick(null); // a new filter clears the old selection
+```
+
+```js
+const c = applyFilters(allContracts, f);
+const ex = applyFilters(allExchange, f);
+const lots = applyFilters(allLots, f, {day: "sold_date", partner: null});
 const sells = c.filter((d) => d.side === "sell"), buys = c.filter((d) => d.side === "buy");
 const profit = d3.sum(sells, (d) => d.game_profit);
 const sold = d3.sum(sells, (d) => d.contract_value);
+const byItem = d3.rollups(sells, (v) => ({
+  label: `${v[0].resource_name} Q${v[0].quality}`, product: v[0].resource_name, sector: v[0].sector, quality: v[0].quality,
+  value: d3.sum(v, (d) => d.game_profit)
+}), (d) => `${d.resource_name} Q${d.quality}`).map(([, o]) => o);
+const lotByItem = d3.rollups(lots, (v) => ({
+  label: v[0].resource_name, product: v[0].resource_name, sector: v[0].sector, lots: true,
+  value: d3.sum(v, (d) => d.realised_profit)
+}), (d) => d.resource_name).map(([, o]) => o);
+const flow = d3.rollups(c, (v) => ({report_day: v[0].report_day, day: day(v[0].report_day), side: v[0].side,
+  value: d3.sum(v, (d) => d.contract_value) * (v[0].side === "buy" ? -1 : 1)}), (d) => d.report_day, (d) => d.side)
+  .flatMap(([, g]) => g.map(([, o]) => o));
 ```
+
 
 <div class="grid grid-cols-4">
   <div class="card"><h2>Sold via contracts</h2><span class="big">${usdShort(sold)}</span><br>${num(sells.length)} contracts</div>
   <div class="card"><h2>Bought via contracts</h2><span class="big">${usdShort(d3.sum(buys, (d) => d.contract_value))}</span><br>${num(buys.length)} contracts</div>
   <div class="card"><h2>Profit booked on sales</h2><span class="big">${usdShort(profit)}</span><br>margin on cost ${pct0(profit / (sold - profit))}</div>
-  <div class="card"><h2>Avg hours stock held</h2><span class="big">${num(d3.mean(lots, (d) => d.hours_held))} h</span><br>FIFO-matched lots</div>
+  <div class="card"><h2>Exchange trades</h2><span class="big">${num(ex.length)}</span><br>${usdShort(d3.sum(ex, (d) => Math.abs(d.trade_value)))} traded</div>
 </div>
 
 <div class="grid grid-cols-2">
-  <div class="card">${resize((width) => Plot.plot({
-    title: "Profit by item (sell contracts)", width, height: 300, marginLeft: 130, x: {grid: true, tickFormat: "$.2s"},
-    marks: [Plot.barX(sells, Plot.groupY({x: "sum"}, {y: (d) => `${d.resource_name} Q${d.quality}`, x: "game_profit", sort: {y: "-x"}, tip: true}))]
-  }))}</div>
-  <div class="card">${resize((width) => Plot.plot({
-    title: "Margin on cost vs. deal size", width, height: 300, x: {type: "log", label: "contract value", tickFormat: "$.1s"},
-    y: {label: "margin on cost", tickFormat: ".0%", grid: true}, color: {legend: true},
-    marks: [Plot.dot(sells, {x: "contract_value", y: "margin_on_cost", fill: "sector", r: 5, tip: true,
-            channels: {partner: "partner_name", item: "resource_name"}})]
-  }))}</div>
+  <div class="card">${resize((width) => pickable(productBars(byItem, {width, title: "Profit on sell contracts, by product & quality"}), setPick))}</div>
+  <div class="card">${resize((width) => pickable(Plot.plot({
+    title: "Contracts per day: sold (up) and bought (down)", subtitle: filterLabel(f), width, height: 300, marginLeft: MONEY_MARGIN,
+    x: dateAxis(width), y: moneyAxis(), color: {legend: true, domain: ["sell", "buy"], range: ["#2f855a", "#2b6cb0"]},
+    marks: [Plot.rectY(flow, {x: "day", interval: "day", y: "value", fill: "side", inset: 1, tip: true}), Plot.ruleY([0])]
+  }), setPick))}</div>
 </div>
 
-## Realised margin per matched lot (FIFO)
-
-Each purchase is matched to the sales that used it up (contracts, exchange and retail), so you can see what each buy actually earned and how long it sat in the warehouse.
+<div class="card">${resize((width) => pickable(Plot.plot({
+  title: "Margin on cost vs. deal size (each dot = one sell contract)", width, height: 300, marginLeft: 56,
+  x: {type: "log", label: "contract value →", tickFormat: (v) => usdShort(v), ticks: Math.max(3, Math.floor(width / 110))},
+  y: {label: null, tickFormat: ".0%", grid: true, ticks: 5},
+  marks: [Plot.dot(sells.filter((d) => d.contract_value > 0), {x: "contract_value", y: "margin_on_cost", fill: (d) => SECTOR_COLOR[d.sector] ?? "#4a5568",
+            r: 4, fillOpacity: 0.75, tip: true, channels: {partner: "partner_name", item: "resource_name", quality: "quality"}}),
+          Plot.ruleY([0])]
+}), setPick))}</div>
 
 ```js
-Inputs.table(lots, {
-  columns: ["resource_name", "quality", "bought_at", "sold_at", "matched_qty", "buy_price", "sell_price", "realised_margin", "hours_held"],
-  header: {resource_name: "Item", quality: "Q", bought_at: "Bought", sold_at: "Sold", matched_qty: "Units", buy_price: "Buy", sell_price: "Sell", realised_margin: "Margin", hours_held: "Hours held"},
-  format: {buy_price: usd, sell_price: usd, realised_margin: usd, matched_qty: num, hours_held: num},
-  sort: "realised_margin", reverse: true
+// What was clicked: a product bar, a day bar, or a single contract dot.
+const drill = pick == null ? [] :
+  pick.transaction_id != null ? c.filter((d) => d.transaction_id === pick.transaction_id) :
+  pick.side ? c.filter((d) => d.report_day === pick.report_day && d.side === pick.side) :
+  c.filter((d) => d.side === "sell" && d.resource_name === pick.product && d.quality === pick.quality);
+const title = pick == null ? "" :
+  pick.transaction_id != null ? `Contract with ${pick.partner_name}` :
+  pick.side ? `${pick.side === "sell" ? "Sold" : "Bought"} on ${pick.report_day}` : `Sell contracts · ${pick.label}`;
+display(pick == null
+  ? html`<p class="hint">Nothing selected. Click a bar or a dot above to list the contracts here.</p>`
+  : html`<div class="card">${drillHeader(`${title} · ${num(drill.length)} contracts · value ${usd(d3.sum(drill, (d) => d.contract_value))}`, () => setPick(null))}
+    ${dataTable(drill, {filename: "contracts-selection",
+      columns: ["ts", "side", "partner_name", "resource_name", "quality", "quantity", "unit_price", "contract_value", "game_profit", "margin_on_cost"],
+      header: {ts: "Time", side: "Side", partner_name: "Partner", resource_name: "Product", quality: "Q", quantity: "Units", unit_price: "Unit price", contract_value: "Value", game_profit: "Profit", margin_on_cost: "Margin"},
+      format: {ts: shortDate, resource_name: productCell, unit_price: usd, contract_value: usd, game_profit: usd, quantity: num, margin_on_cost: pct0},
+      sort: "contract_value", reverse: true, rows: 12})}</div>`);
+```
+
+## Realised profit per matched lot (FIFO)
+
+Each purchase is matched to the sales that used it up (contracts, exchange and stores), so you can see what each buy actually earned and how long it sat in the warehouse. Store lots are shown before store wages.
+
+<div class="card">${resize((width) => productBars(lotByItem, {width, title: "Realised profit on matched lots, by product"}))}</div>
+
+```js
+dataTable(lots, {filename: "matched-lots",
+  columns: ["resource_name", "quality", "bought_at", "sold_at", "matched_qty", "buy_price", "sell_price", "realised_profit", "hours_held"],
+  header: {resource_name: "Product", quality: "Q", bought_at: "Bought", sold_at: "Sold", matched_qty: "Units", buy_price: "Buy", sell_price: "Sell", realised_profit: "Profit", hours_held: "Hours held"},
+  format: {resource_name: productCell, bought_at: shortDate, sold_at: shortDate, buy_price: usd, sell_price: usd, realised_profit: usd, matched_qty: num, hours_held: num},
+  sort: "realised_profit", reverse: true
 })
 ```
 
 ## All contracts
 
 ```js
-const search = view(Inputs.search(c, {placeholder: "Filter by partner, item…"}));
+const search = view(Inputs.search(c, {placeholder: "Search partner, product…"}));
 ```
 
 ```js
-Inputs.table(search, {
+dataTable(search, {filename: "contracts",
   columns: ["ts", "side", "partner_name", "resource_name", "quality", "quantity", "unit_price", "contract_value", "game_profit"],
-  header: {ts: "Time (UTC)", side: "Side", partner_name: "Partner", resource_name: "Item", quality: "Q", quantity: "Units", unit_price: "Unit price", contract_value: "Value", game_profit: "Profit"},
-  format: {unit_price: usd, contract_value: usd, game_profit: usd, quantity: num},
+  header: {ts: "Time", side: "Side", partner_name: "Partner", resource_name: "Product", quality: "Q", quantity: "Units", unit_price: "Unit price", contract_value: "Value", game_profit: "Profit"},
+  format: {ts: shortDate, resource_name: productCell, unit_price: usd, contract_value: usd, game_profit: usd, quantity: num},
+  sort: "ts", reverse: true
+})
+```
+
+## Exchange trades
+
+```js
+dataTable(ex, {filename: "exchange-trades",
+  columns: ["ts", "side", "resource_name", "quality", "quantity", "unit_price", "trade_value", "game_profit"],
+  header: {ts: "Time", side: "Side", resource_name: "Product", quality: "Q", quantity: "Units", unit_price: "Unit price", trade_value: "Value", game_profit: "Profit"},
+  format: {ts: shortDate, resource_name: productCell, unit_price: usd, trade_value: usd, game_profit: usd, quantity: num},
   sort: "ts", reverse: true
 })
 ```

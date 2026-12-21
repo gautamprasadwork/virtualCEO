@@ -3,5 +3,5 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "..", "loaders"
 from export import emit
 
 emit("""
-select i.*, r.resource_name, r.sector from gold.fct_inventory_snapshot i left join gold.dim_resource r using (resource_id)
+select i.*, r.resource_name, r.sector from core.daily_inventory i left join core.products r using (resource_id)
 """)

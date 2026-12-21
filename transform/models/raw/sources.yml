@@ -1,0 +1,28 @@
+version: 2
+sources:
+  - name: raw
+    schema: raw
+    description: >
+      Raw layer. The game exports exactly as collected each day, loaded by pipeline/load_raw.py.
+      Every column is text; nothing is changed or removed here.
+    tables:
+      - name: file_log
+        description: Every collected file stored word for word, with its sha256 checksum (audit trail).
+      - name: ledger_entries
+        description: Transaction ledger (game export "account history"). Overlapping days are loaded more than once and de-duplicated in the clean layer.
+      - name: income_statement
+        description: Daily income statement rows as exported by the game.
+      - name: balance_sheet
+        description: Daily balance sheet rows as exported by the game.
+      - name: cash_flow_statement
+        description: Daily cash flow (receipts and disbursements) as exported by the game.
+      - name: inventory
+        description: Warehouse stock by product and quality with its cost breakdown.
+      - name: company_history
+        description: Daily company value and rank history (JSON).
+      - name: executives
+        description: The management team on each collection day (JSON).
+      - name: company_profile
+        description: Company settings, level, experience and economy phase on each collection day (JSON).
+      - name: buildings
+        description: Buildings (stores, factories) with their level, as loaded by the game in the browser (JSON). Collected from v0.3.0 of the collector.

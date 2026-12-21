@@ -36,10 +36,10 @@ jobs:
         with: { python-version: "3.12", cache: pip }
       - run: pip install -r requirements.txt
 
-      - name: Bronze - load raw files
-        run: python pipeline/load_bronze.py --db "$VCEO_DB"
+      - name: Raw layer - load collected files
+        run: python pipeline/load_raw.py --db "$VCEO_DB"
 
-      - name: Silver/Gold/Marts - dbt run
+      - name: Clean/Core/Reporting - dbt run
         working-directory: transform
         run: dbt seed --profiles-dir . && dbt run --profiles-dir .
 
@@ -58,11 +58,12 @@ jobs:
         working-directory: dashboard
         run: npm ci && npm run build
 
-      - name: Add lineage docs and the warehouse file to the site
+      - name: Add lineage docs, the warehouse file and the SQL-console tables to the site
         run: |
           mkdir -p dashboard/dist/dbt-docs dashboard/dist/download
           cp transform/target/static_index.html dashboard/dist/dbt-docs/index.html
           cp "$VCEO_DB" dashboard/dist/download/virtualceo.duckdb
+          python pipeline/export_tables.py --db "$VCEO_DB" --out dashboard/dist/download/tables
 
       - uses: actions/upload-pages-artifact@v3
         with: { path: dashboard/dist }

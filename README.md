@@ -12,10 +12,10 @@ The business is my company in [Sim Companies](https://www.simcompanies.com), an 
 flowchart LR
     A[Game, logged-in browser] -->|userscript collector<br/>once a day after 05:00, read-only| B[(GitHub repo<br/>data/raw/YYYY-MM-DD/)]
     B -->|push triggers| C[GitHub Actions]
-    C --> D[Bronze<br/>load_bronze.py → DuckDB<br/>files stored verbatim]
-    D --> E[Silver<br/>dbt: typed, de-duplicated,<br/>partner & game-day parsing]
-    E --> F[Gold<br/>dbt: star schema<br/>dims · facts · daily snapshots]
-    F --> G[Marts<br/>KPIs, partners, FIFO lots,<br/>reconciliation]
+    C --> D[raw<br/>load_raw.py → DuckDB<br/>files stored verbatim]
+    D --> E[clean<br/>dbt: typed, de-duplicated,<br/>partner & game-day parsing]
+    E --> F[core<br/>dbt: star schema<br/>reference · events · daily snapshots]
+    F --> G[reporting<br/>KPIs, partners, trade matching,<br/>reconciliation]
     G --> H{dbt test}
     H -->|pass| I[Observable Framework<br/>static site → GitHub Pages]
     H -->|fail| J[publish blocked]
@@ -25,10 +25,11 @@ flowchart LR
 |---|---|---|
 | Collect | JavaScript userscript (Tampermonkey), GitHub Git Data API | 9 read-only requests once a day; all files go into **one commit** |
 | Store | Git (`data/raw/`) | Immutable raw files, one folder per day, full audit trail |
-| Bronze | Python + DuckDB | Full refresh from all raw folders (idempotent); every file also kept as text with its SHA-256 |
-| Silver | dbt | Typing, de-duplication (the ledger arrives with overlapping rows), parsing partner/item/side from free text and JSON, assigning each transaction to its **game day** with an as-of join |
-| Gold | dbt | Star schema: 5 dimensions, 8 fact tables, 6 daily snapshot tables |
-| Marts | dbt | Daily KPIs, partner summary, supplier prices, retail by quality, FIFO buy→sell matching, reconciliation |
+| `raw` | Python + DuckDB | Full refresh from all raw folders (idempotent); every file also kept as text with its SHA-256 (`raw.file_log`) |
+| `clean` | dbt (views) | Typing, de-duplication (the ledger arrives with overlapping rows), parsing partner/product/side from free text and JSON, assigning each transaction to its **report day** with an as-of join |
+| `lookup` | dbt seeds | Products with sector, transaction types |
+| `core` | dbt | Star schema: 5 reference tables, 7 business-event tables, 8 daily snapshot tables |
+| `reporting` | dbt | Daily KPIs, partner summary, supplier prices, retail by quality, buy→sell trade matching (FIFO), reconciliation |
 | Quality | dbt tests | Uniqueness, not-null, referential integrity, accepted values, plus 3 business checks (below) |
 | Serve | Observable Framework (DuckDB-WASM in the browser), GitHub Pages | Static, always-on site with date-range filters; no server to sleep or pay for |
 
@@ -43,38 +44,69 @@ If any test fails, the site is not republished.
 
 ## Data model
 
-```
-dim_date ─┐            ┌─ fct_contract        (buy/sell, partner, item, quality, price, profit)
-dim_resource ─┤        ├─ fct_retail_sale     (store sales, est. units, COGS, gross profit)
-dim_partner ──┼── fct_ledger ─┼─ fct_market_trade
-dim_category ─┤        ├─ fct_production / fct_construction / fct_finance
-dim_executive ┘        └─ (one ledger row → exactly one specialised fact)
+Five layers, each a schema in one DuckDB file. Table names are plain English; whether a
+table is a reference (dimension), an event (fact) or a daily snapshot is stated in the docs.
 
-daily snapshots: fct_company_daily (rank, value) · fct_pnl_daily · fct_balance_daily ·
-                 fct_cashflow_daily · fct_inventory_snapshot · fct_exec_snapshot
-marts:           mart_kpi_daily · mart_partner_summary · mart_supplier_prices ·
-                 mart_retail_by_quality · mart_trade_lots (FIFO) · mart_reconciliation
+```
+raw        ledger_entries · income_statement · balance_sheet · cash_flow_statement · inventory ·
+           company_history · company_profile · executives · buildings · file_log
+clean      the same tables, typed and de-duplicated (+ report_days)
+lookup     products · transaction_types
+
+core       reference:  calendar · products · trading_partners · transaction_types · executives
+           events:     all_transactions ─┬─ retail_sales      (store payouts: units, cost, gross profit)
+                                         ├─ contract_trades   (B2B buy/sell, partner, price, profit)
+                                         ├─ exchange_trades   (public market)
+                                         ├─ production_runs · construction_jobs
+                                         └─ finance_transactions (bonds, interest, salaries, fees)
+           daily:      daily_company_value · daily_company_profile (level, XP, economy) ·
+                       daily_income_statement · daily_balance_sheet · daily_cash_flow ·
+                       daily_inventory · daily_executives · daily_buildings
+
+reporting  daily_kpis · retail_by_quality · partner_summary · supplier_prices ·
+           trade_matches (FIFO buy→sell) · reconciliation_checks
+```
+
+Example query:
+
+```sql
+-- best-selling qualities in the stores between two dates
+select r.quality, round(sum(r.units)) units, round(sum(r.gross_profit)) gross_profit
+from core.retail_sales r
+where r.report_day between date '2026-12-10' and date '2026-12-12'
+group by 1 order by gross_profit desc;
 ```
 
 Full column-level docs and lineage graph: [`/dbt-docs`](https://gautamprasadwork.github.io/virtualCEO/dbt-docs/index.html).
 
 ## KPIs on the dashboard
 
+Every page works for any product (trees today, rockets or BFRs tomorrow): products come from the data, nothing is hard-coded.
+
 | Page | Questions it answers |
 |---|---|
 | Overview | How are rank and company value moving? How much of profit is real vs. stock revaluation? |
-| Trading | Which items and deals make money? What margin does each purchase earn, and how long is stock held? |
+| Trading | Which products and deals make money? What does each purchase earn, and how long is stock held? Contracts and exchange trades |
 | Partners | Who do I depend on (Pareto, top-3 share)? Who is supplier and customer at once? Who sold to me cheapest? |
-| Retail | Profit per unit and margin by quality |
+| Stores | Store sales for any product: profit per unit and margin by product and quality, day by day |
+| Production & buildings | What my buildings made and what it cost; construction spend and finished upgrades by building type |
 | Capital & costs | Cash vs. receivables vs. stock, write-downs, overheads, executive team |
+| Data & SQL | Run your own SQL on every table, in the browser (DuckDB-WASM); 12 example queries; table and column docs |
 | Data quality | Test results, reconciliation table, data freshness |
+
+On every page:
+
+- **One filter bar** (dates, product, quality, partner, where they apply). The choice carries over between pages and is kept in the address bar, so a filtered view can be shared as a link.
+- **Click to drill down**: click any bar or dot to list the transactions behind it.
+- **Download CSV** on every table, including drill-downs and SQL results (all rows, unformatted).
 
 ## Run it locally
 
 ```bash
 pip install -r requirements.txt
-make all                          # bronze → dbt run → dbt test
-cd dashboard && npm ci && npm run dev
+make all                          # raw load → dbt run → dbt test
+cd dashboard && npm ci && cd ..
+make preview                      # build the site + SQL tables, open http://localhost:8000/virtualCEO/
 ```
 
 ## Repository layout
@@ -82,8 +114,8 @@ cd dashboard && npm ci && npm run dev
 ```
 collector/   userscript that exports the game data and commits it
 data/raw/    one folder per collection day (never edited)
-pipeline/    bronze loader
-transform/   dbt project: silver, gold, marts, seeds, tests
+pipeline/    raw loader (load_raw.py) and table export for the SQL page (export_tables.py)
+transform/   dbt project: clean, core, reporting, lookup seeds, tests
 dashboard/   Observable Framework site + data loaders
 .github/     daily pipeline + Pages deployment
 ```
@@ -91,7 +123,7 @@ dashboard/   Observable Framework site + data loaders
 ## Design notes
 
 - **Full refresh over incremental:** the data is small (thousands of rows), so rebuilding from raw on every run is simpler and can't drift. Raw files are the single source of truth.
-- **Collector sends ledger deltas:** after the first full export, only the last 3 days of the ledger are uploaded; silver de-duplicates on transaction id.
+- **Collector sends ledger deltas:** after the first full export, only the last 3 days of the ledger are uploaded; the clean layer de-duplicates on transaction id.
 - **Game day ≠ calendar day:** the game closes its books at ~01:10 UTC, so transactions are assigned to the statement period they belong to (as-of join on statement timestamps).
-- **Honest estimates:** retail units are not exported, so they are estimated as revenue ÷ price and labelled as estimates.
+- **Exact retail units:** units are not exported; they are calculated as revenue ÷ price and kept fractional, because stores pay out in instalments (rounding them overstated gross profit by ~13%).
 - **Fair-play friendly:** the collector only reads the player's own reports, once a day, with spaced requests. It never acts in the game.

@@ -1,56 +1,170 @@
 version: 2
+# Data dictionary. Every table the database exposes is described here; `dbt docs` turns
+# this into the searchable documentation site. Tests sit next to the columns they protect.
+
 models:
-  - name: stg_ledger
-    description: Typed, de-duplicated ledger with partner, side, resource and game day.
+  # ---------------- clean: typed, de-duplicated views over the raw files ----------------
+  - name: clean_ledger_entries
+    description: >
+      Every transaction once (duplicates from overlapping daily files removed), with the
+      packed "details" text split into columns: partner, buy/sell side, product, quality,
+      quantity, unit price, cost per unit, store. `report_day` is the day of the game's
+      daily statement that includes the transaction (statements are cut early in the morning).
     columns:
       - name: transaction_id
         tests: [unique, not_null]
-      - name: report_date
+      - name: report_day
         tests: [not_null]
       - name: side
         tests:
           - accepted_values: {values: ['buy', 'sell']}
-  - name: fct_ledger
+  - name: clean_income_statement
+    description: Daily income statement, numbers typed.
+  - name: clean_balance_sheet
+    description: Daily balance sheet, numbers typed.
+  - name: clean_cash_flow_statement
+    description: Daily cash flow (money in and out by source), numbers typed.
+  - name: clean_inventory
+    description: Warehouse stock per product and quality with cost breakdown, per collection day.
+  - name: clean_company_history
+    description: Company value, rank and asset breakdown per day (from the game's history).
+  - name: clean_company_profile
+    description: Company settings, level, XP, rank, credit rating and economy phase per collection day.
+  - name: clean_executives
+    description: The management team per collection day; skills, salary, role.
+  - name: clean_buildings
+    description: Buildings per collection day with level and what they were doing.
+  - name: clean_report_days
+    description: One row per daily statement, with the time window it covers.
+
+  # ---------------- core: reference tables ----------------
+  - name: calendar
+    description: One row per day in the data, with week, weekday and days to Christmas.
+    columns:
+      - name: date_day
+        tests: [unique, not_null]
+  - name: products
+    description: Every product in the game with its sector (e.g. Tree, Agriculture).
+    columns:
+      - name: resource_id
+        tests: [unique, not_null]
+  - name: trading_partners
+    description: Every company you traded with, first and last trade, and whether it was a supplier, customer or both.
+    columns:
+      - name: partner_key
+        tests: [unique, not_null]
+  - name: transaction_types
+    description: The ledger categories (sales, contract, market, construction, ...) and where each lands in the cash flow.
+    columns:
+      - name: category
+        tests: [unique, not_null]
+  - name: core_executives
+    description: Everyone who has worked on the management team, with their latest role.
+    columns:
+      - name: executive_id
+        tests: [unique, not_null]
+
+  # ---------------- core: business events (one row per transaction) ----------------
+  - name: all_transactions
+    description: The full ledger, one row per transaction, linked to category, partner and product.
     columns:
       - name: transaction_id
         tests: [unique, not_null]
       - name: category
         tests:
-          - relationships: {to: ref('dim_category'), field: category}
+          - relationships: {to: ref('transaction_types'), field: category}
       - name: partner_key
         tests:
-          - relationships: {to: ref('dim_partner'), field: partner_key}
-  - name: fct_contract
+          - relationships: {to: ref('trading_partners'), field: partner_key}
+  - name: retail_sales
+    description: >
+      Store payouts. Stores pay in instalments while an order sells, so `units`
+      (revenue / price) can be fractional; `gross_profit` = revenue - units x cost per unit.
     columns:
       - name: transaction_id
         tests: [unique, not_null]
       - name: resource_id
         tests:
           - not_null
-          - relationships: {to: ref('dim_resource'), field: resource_id}
+          - relationships: {to: ref('products'), field: resource_id}
+      - name: units
+        tests: [not_null]
+  - name: contract_trades
+    description: Direct B2B deals with other companies (no exchange fee), buy or sell, with game-reported profit.
+    columns:
+      - name: transaction_id
+        tests: [unique, not_null]
+      - name: resource_id
+        tests:
+          - not_null
+          - relationships: {to: ref('products'), field: resource_id}
       - name: side
         tests:
           - not_null
           - accepted_values: {values: ['buy', 'sell']}
-  - name: fct_retail_sale
+  - name: exchange_trades
+    description: Purchases and sales on the public exchange.
+    columns:
+      - name: transaction_id
+        tests: [unique, not_null]
+  - name: production_runs
+    description: Goods produced in your own buildings, with cost.
+  - name: construction_jobs
+    description: Buildings built or upgraded, with building type, level and cost.
+  - name: finance_transactions
+    description: Money movements that are not trading - bonds, interest, salaries, fees, taxes, rewards.
+
+  # ---------------- core: daily snapshots (one row per day) ----------------
+  - name: daily_income_statement
+    description: Income statement per day plus gross and net margin.
+    columns:
+      - name: report_day
+        tests: [unique, not_null]
+  - name: daily_balance_sheet
+    description: Balance sheet per day plus inventory at cost and company value.
+    columns:
+      - name: report_day
+        tests: [unique, not_null]
+  - name: daily_cash_flow
+    description: Cash in and out per day by source, plus net change.
+    columns:
+      - name: report_day
+        tests: [unique, not_null]
+  - name: daily_company_value
+    description: Company value and rank per day, with day-on-day change.
+    columns:
+      - name: report_day
+        tests: [unique, not_null]
+  - name: daily_company_profile
+    description: Level, XP, XP to next level, rank, economy phase and settings per collection day.
+    columns:
+      - name: snapshot_date
+        tests: [unique, not_null]
+  - name: daily_inventory
+    description: Stock per product and quality per day, with value at cost.
     columns:
       - name: resource_id
         tests: [not_null]
-      - name: units_est
-        tests: [not_null]
-  - name: dim_partner
+  - name: daily_executives
+    description: Each executive per day - role, skills, salary, age.
+  - name: daily_buildings
+    description: Each building per day - level and what it was doing (e.g. a store selling 30 Q4 trees at $8,445).
+
+  # ---------------- reporting: dashboard-ready ----------------
+  - name: daily_kpis
+    description: One row per day with the headline numbers used across the dashboards.
     columns:
-      - name: partner_key
+      - name: report_day
         tests: [unique, not_null]
-  - name: dim_resource
-    columns:
-      - name: resource_id
-        tests: [unique, not_null]
-  - name: fct_inventory_snapshot
-    columns:
-      - name: resource_id
-        tests: [not_null]
-  - name: mart_kpi_daily
-    columns:
-      - name: report_date
-        tests: [unique, not_null]
+  - name: retail_by_quality
+    description: Store sales per day, product and quality - units, revenue, cost, gross profit, margin.
+  - name: partner_summary
+    description: One row per trading partner - volume bought and sold, profit, activity period.
+  - name: supplier_prices
+    description: Average and best price paid per product, quality and supplier.
+  - name: trade_matches
+    description: >
+      Each sale matched to the purchase it came from (first in, first out) per product and
+      quality - buy price, sell price, realised profit and hours the stock was held.
+  - name: reconciliation_checks
+    description: Ledger totals vs the game's cash flow statement per day; differences should be ~0.

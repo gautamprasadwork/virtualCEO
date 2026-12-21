@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         virtualCEO collector
 // @namespace    https://github.com/gautamprasadwork/virtualCEO
-// @version      0.2.0
+// @version      0.3.0
 // @updateURL    https://raw.githubusercontent.com/gautamprasadwork/virtualCEO/main/collector/virtualceo-collector.user.js
 // @downloadURL  https://raw.githubusercontent.com/gautamprasadwork/virtualCEO/main/collector/virtualceo-collector.user.js
 // @description  Once a day (after the game's daily close), exports your company's books from Sim Companies and commits them to your GitHub repo.
@@ -10,26 +10,31 @@
 // @grant        GM_getValue
 // @grant        GM_setValue
 // @grant        GM_registerMenuCommand
+// @grant        unsafeWindow
 // @connect      api.github.com
-// @run-at       document-idle
+// @run-at       document-start
 // ==/UserScript==
 
 /*
  * What it does
  *   1. Reads your own exports from the game (same files as the csv links in HQ):
  *      ledger, income statement, balance sheet, cash flow, warehouse,
- *      rank/company value history, executives, admin overhead.
+ *      rank/company value history, executives, admin overhead,
+ *      plus level / XP / economy phase (from the company info it already reads).
+ *      Your building list is NOT requested: the game loads it anyway when you open it,
+ *      and the collector keeps a copy of that answer (0 extra requests).
  *   2. Commits them as ONE commit to data/raw/<date>/ in your repo (GitHub Git Data API).
  *
  * Safety
  *   - Read-only towards the game; ~9 GET requests once a day, spaced 1.5-3 s apart.
+ *     The building list adds no request: it is a copy of what the game already loaded.
  *   - The GitHub token lives in Tampermonkey storage (not the page), only sent to api.github.com.
  *   - Ledger: first run uploads the full history, later runs only the last 3 days
  *     (the pipeline de-duplicates on transaction id).
  */
 (function () {
   'use strict';
-  const VERSION = '0.2.0';
+  const VERSION = '0.3.0';
   const TZ = 'Europe/Warsaw';
   const READY_HOUR = 5;                       // game closes the day ~02:10 Warsaw; 05:00 is safely after
   const cfg = {
@@ -70,6 +75,32 @@
       });
     });
   }
+
+  // ---------- passive copy of the game's own building list (no request of ours) ----------
+  const W = typeof unsafeWindow !== 'undefined' ? unsafeWindow : window;
+  const isBuildings = (u) => /\/api\/v2\/companies\/me\/buildings\/?(\?|$)/.test(String(u));
+  function keepBuildings(list) {
+    if (!Array.isArray(list)) return;
+    GM_setValue('buildings', { t: Date.now(), list: list.map((b) => ({
+      id: b.id, name: b.name, kind: b.kind, category: b.category, size: b.size,
+      busy_category: b.busy?.category ?? null, busy_started: b.busy?.started ?? null,
+      busy_seconds: b.busy?.duration ?? null, sell_resource: b.busy?.sales_order?.kind ?? null,
+      sell_amount: b.busy?.sales_order?.amount ?? null, sell_price: b.busy?.sales_order?.price ?? null,
+    })) });
+  }
+  try {
+    const oFetch = W.fetch;
+    W.fetch = async function (i) {
+      const r = await oFetch.apply(this, arguments);
+      try { const u = typeof i === 'string' ? i : i.url; if (r.ok && isBuildings(u)) r.clone().json().then(keepBuildings).catch(() => {}); } catch (e) {}
+      return r;
+    };
+    const oOpen = W.XMLHttpRequest.prototype.open;
+    W.XMLHttpRequest.prototype.open = function (m, u) {
+      this.addEventListener('load', () => { try { if (this.status === 200 && isBuildings(u)) keepBuildings(JSON.parse(this.responseText)); } catch (e) {} });
+      return oOpen.apply(this, arguments);
+    };
+  } catch (e) { console.log('[virtualCEO] building capture unavailable', e); }
 
   // ---------- collect ----------
   async function collect(trigger) {
@@ -122,8 +153,16 @@
       admin_overhead_base: ao, sales_modifier: auth.authCompany?.salesModifier ?? null,
       production_modifier: auth.authCompany?.productionModifier ?? null,
       eva_rank: auth.authCompany?.evaRank ?? null, level: auth.authCompany?.level ?? null,
+      level_name: auth.levelInfo?.levelName ?? null, xp: auth.levelInfo?.experience ?? null,
+      xp_to_next_level: auth.levelInfo?.experienceToNextLevel ?? null,
+      rank: auth.authCompany?.rank ?? null, rating_code: auth.levelInfo?.ratingCode ?? null,
+      economy_state: auth.temporals?.economyState ?? null, max_buildings: auth.levelInfo?.maxBuildings ?? null,
       cash_now: auth.authCompany?.money ?? null, trigger, collector_version: VERSION,
     });
+
+    // building list: the copy the game loaded in this browser, if it is less than 36 h old
+    const bl = GM_getValue('buildings', null);
+    if (bl && Date.now() - bl.t < 36 * 3600e3) files['buildings.json'] = JSON.stringify(bl.list);
 
     status('uploading…');
     const sha = await commit(day, files, `data: ${day} (${keep.length} ledger rows, ${trigger})`);
@@ -177,7 +216,7 @@
     GM_setValue('lastLedgerTs', ''); GM_setValue('lastRunDate', ''); status('reset');
   });
 
-  ui();
+  if (document.body) ui(); else document.addEventListener('DOMContentLoaded', ui);
   // automatic daily run: after 05:00 Warsaw, once per day, short random delay after page load
   if (warsawHour() >= READY_HOUR && GM_getValue('lastRunDate', '') !== warsawDate()) {
     setTimeout(() => run('auto'), 20000 + Math.random() * 40000);

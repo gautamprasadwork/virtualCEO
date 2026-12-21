@@ -10,3 +10,8 @@ __pycache__/
 transform/.user.yml
 dashboard/dist/
 dashboard/src/.observablehq/
+.DS_Store
+.vscode/
+*.textClipping
+local-commits.diff
+/virtualceo.duckdb

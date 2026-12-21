@@ -3,7 +3,7 @@ title: Data quality
 ---
 
 ```js
-import {rows, usd} from "./components/util.js";
+import {rows, usd, dataTable} from "./components/util.js";
 const status = await FileAttachment("data/pipeline_status.json").json();
 const rec = rows(await FileAttachment("data/reconciliation.parquet").parquet());
 ```
@@ -22,18 +22,18 @@ Every number on this site is rebuilt daily from raw game exports. Before publish
 ## Ledger vs. cash-flow statement (difference should be 0)
 
 ```js
-Inputs.table(rec, {
-  columns: ["report_date", "has_ledger", "diff_retail", "diff_customers", "diff_suppliers", "diff_to_exchange", "diff_executives", "diff_interest", "diff_total"],
-  header: {report_date: "Game day", has_ledger: "Ledger loaded", diff_retail: "Retail", diff_customers: "Customers", diff_suppliers: "Suppliers", diff_to_exchange: "Exchange", diff_executives: "Executives", diff_interest: "Interest", diff_total: "All lines"},
+dataTable(rec, {filename: "reconciliation",
+  columns: ["report_day", "has_ledger", "diff_retail", "diff_customers", "diff_suppliers", "diff_to_exchange", "diff_executives", "diff_interest", "diff_total"],
+  header: {report_day: "Game day", has_ledger: "Ledger loaded", diff_retail: "Retail", diff_customers: "Customers", diff_suppliers: "Suppliers", diff_to_exchange: "Exchange", diff_executives: "Executives", diff_interest: "Interest", diff_total: "All lines"},
   format: {diff_retail: usd, diff_customers: usd, diff_suppliers: usd, diff_to_exchange: usd, diff_executives: usd, diff_interest: usd, diff_total: usd},
-  sort: "report_date", reverse: true
+  sort: "report_day", reverse: true
 })
 ```
 
 ## Test results
 
 ```js
-Inputs.table(status.tests, {sort: "status"})
+dataTable(status.tests, {filename: "tests", sort: "status"})
 ```
 
 ## How it works
@@ -43,8 +43,8 @@ Sim Companies (your logged-in browser)
   └─ userscript collector — once a day after 05:00 Warsaw, 9 read-only requests
        └─ one git commit → data/raw/<date>/  (CSV + JSON, never edited)
             └─ GitHub Actions
-                 ├─ load_bronze.py  → DuckDB bronze (verbatim, incl. full file text)
-                 ├─ dbt  → silver (typed, de-duplicated) → gold (star schema) → marts (KPIs)
+                 ├─ load_raw.py  → DuckDB raw layer (verbatim, incl. full file text)
+                 ├─ dbt  → clean (typed, de-duplicated) → core (star schema) → reporting (KPIs)
                  ├─ dbt test  → reconciliation & integrity checks (publish blocked on failure)
                  └─ Observable Framework → static site on GitHub Pages
 ```
@@ -52,4 +52,5 @@ Sim Companies (your logged-in browser)
 ## Explore further
 
 - [Data lineage & column docs (dbt)](./dbt-docs/index.html): every table, column and test, with the graph from raw files to reports.
-- [Download the warehouse](./download/virtualceo.duckdb): the full DuckDB database. Open it with `duckdb virtualceo.duckdb` and query `marts.mart_kpi_daily`.
+- [Query it in your browser](./sql): run your own SQL on every table on the Data & SQL page.
+- [Download the warehouse](./download/virtualceo.duckdb): the full DuckDB database. Open it with `duckdb virtualceo.duckdb` and query `reporting.daily_kpis`.

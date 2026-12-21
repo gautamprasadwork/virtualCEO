@@ -12,16 +12,24 @@ clean-targets: ["target", "dbt_packages"]
 
 seeds:
   virtualceo:
-    +schema: ref
+    +schema: lookup
+    lookup_products: {+alias: products}
+    lookup_transaction_types: {+alias: transaction_types}
 
+# Layers (schemas in the database):
+#   raw       - files as collected (loaded by pipeline/load_raw.py, not dbt)
+#   clean     - typed and de-duplicated views over raw
+#   lookup    - small reference lists kept in the repo (seeds)
+#   core      - the business model: reference tables, business events, daily snapshots
+#   reporting - dashboard-ready tables
 models:
   virtualceo:
-    silver:
-      +schema: silver
+    clean:
+      +schema: clean
       +materialized: view
-    gold:
-      +schema: gold
+    core:
+      +schema: core
       +materialized: table
-    marts:
-      +schema: marts
+    reporting:
+      +schema: reporting
       +materialized: table

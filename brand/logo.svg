@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <title>Shrek X65W</title>
+  <defs><linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#16424C"/><stop offset="1" stop-color="#0C2A31"/></linearGradient></defs>
+  <rect x="16" y="16" width="480" height="480" rx="104" fill="url(#bg)"/>
+  <rect x="34" y="34" width="444" height="444" rx="88" fill="none" stroke="#F4B942" stroke-opacity=".35" stroke-width="4"/>
+  <text x="256" y="112" text-anchor="middle" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-weight="800" font-size="62" letter-spacing="14" fill="#FFFFFF">SHREK</text>
+  <g stroke="#F4B942" stroke-width="40">
+    <line x1="164" y1="140" x2="348" y2="318"/><line x1="348" y1="140" x2="164" y2="318"/>
+  </g>
+  <!-- pine tree standing in the top notch of the X -->
+  <g fill="#3FB27F" stroke="#0E2F36" stroke-width="5" stroke-linejoin="round">
+    <polygon points="256,138 236,166 246,166 230,190 282,190 266,166 276,166"/>
+  </g>
+  <rect x="251" y="190" width="10" height="12" fill="#C98A2B"/>
+  <path d="M256 128 l3 6 6 1-5 4 1 6-5-3-5 3 1-6-5-4 6-1z" fill="#F4B942"/>
+  <g fill="none" stroke="#FFFFFF" stroke-width="24" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="150" cy="414" r="34"/><path d="M177 352 C 144 350, 118 372, 116 414"/>
+    <path d="M292 352 H 226 L 220 398 C 238 386, 268 382, 284 396 C 300 410, 298 440, 278 451 C 258 462, 232 458, 216 444"/>
+    <path d="M330 354 L 348 452 L 370 388 L 392 452 L 410 354"/>
+  </g>
+</svg>
