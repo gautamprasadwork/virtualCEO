@@ -34,6 +34,13 @@ JSON_FILES = {
     "executives.json": "executives",
     "company.json": "company_profile",
     "buildings.json": "buildings",
+    # public data from simcotools.com, fetched by pipeline/fetch_simcotools.py in the daily build
+    "simcotools_company_history.json": "simcotools_company_history",
+    "simcotools_company.json": "simcotools_company",
+    "simcotools_phases.json": "simcotools_phases",
+    "simcotools_realm_days.json": "simcotools_realm_days",
+    "simcotools_building_counts.json": "simcotools_building_counts",
+    "simcotools_market.json": "simcotools_market",
 }
 DATE_DIR = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
@@ -83,13 +90,10 @@ def main() -> int:
                 staged.setdefault(table, []).append(sql)
             elif f.name in JSON_FILES:
                 table = JSON_FILES[f.name]
-                payload = json.loads(data)
-                rows = payload if isinstance(payload, list) else [payload]
-                # keep JSON as one text column per row: schema changes never break the load
-                sql = " union all ".join(
-                    f"select '{day.name}'::date as _file_date, "
-                    f"{_q(json.dumps(r))}::json as payload" for r in rows
-                ) or f"select '{day.name}'::date as _file_date, null::json as payload where false"
+                # one row per list element (or one row for an object), kept as JSON text:
+                # schema changes never break the load
+                sql = (f"select '{day.name}'::date as _file_date, json as payload "
+                       f"from read_json_objects('{f}', format='auto')")
                 staged.setdefault(table, []).append(sql)
 
     for table, parts in staged.items():

@@ -12,6 +12,7 @@ The business is my company in [Sim Companies](https://www.simcompanies.com), an 
 flowchart LR
     A[Game, logged-in browser] -->|userscript collector<br/>once a day after 05:00, read-only| B[(GitHub repo<br/>data/raw/YYYY-MM-DD/)]
     B -->|push triggers| C[GitHub Actions]
+    P[simcotools.com public API] -->|fetch_simcotools.py, once a day| B
     C --> D[raw<br/>load_raw.py → DuckDB<br/>files stored verbatim]
     D --> E[clean<br/>dbt: typed, de-duplicated,<br/>partner & game-day parsing]
     E --> F[game<br/>dbt: the public model<br/>one row = one thing]
@@ -23,12 +24,13 @@ flowchart LR
 
 | Layer | Tool | What happens |
 |---|---|---|
-| Collect | JavaScript userscript (Tampermonkey), GitHub Git Data API | 9 read-only requests once a day; all files go into **one commit** |
+| Collect | JavaScript userscript (Tampermonkey), GitHub Git Data API | 7 read-only requests to the game once a day; all files go into **one commit** |
+| Public data | Python, [simcotools.com API](https://simcotools.com/docs) | Market prices, economy phases, realm totals, building counts, company value history: about 100 polite requests once a day from GitHub Actions, saved as `data/raw/<date>/simcotools_*.json` and committed, so the game is asked 2 requests less |
 | Store | Git (`data/raw/`) | Immutable raw files, one folder per day, full audit trail |
 | `raw` | Python + DuckDB | Full refresh from all raw folders (idempotent); every file also kept as text with its SHA-256 (`raw.file_log`) |
 | `clean` | dbt (views) | Typing, de-duplication (the ledger arrives with overlapping rows), parsing partner/product/side from free text and JSON, assigning each transaction to its **report day** with an as-of join |
 | `lookup` | dbt seeds | The game catalogue (151 products, 345 recipe lines, 54 building types) taken once from the game's public static files, plus transaction types |
-| `game` | dbt | The public model: 17 readable tables. Every ledger line is stored once in `money_movements`; six event tables are views over it |
+| `game` | dbt | The public model: 21 readable tables. Every ledger line is stored once in `money_movements`; six event tables are views over it |
 | `reporting` | dbt | Built on `game`: daily KPIs, partner summary, supplier prices, retail by quality, buy→sell trade matching (FIFO), reconciliation |
 | Quality | dbt tests | Uniqueness, not-null, referential integrity, accepted values, plus 3 business checks (below) |
 | Serve | Observable Framework (DuckDB-WASM in the browser), GitHub Pages | Static, always-on site with date-range filters; no server to sleep or pay for |
@@ -38,6 +40,7 @@ flowchart LR
 - **Ledger ↔ cash-flow statement.** For every closed game day, ledger totals per category must equal the game's own cash-flow lines (retail, customers, suppliers, exchange, executives, interest) to the dollar, and salaries and interest must equal the income statement.
 - **Every ledger line counted once.** Each line lands in exactly one of the six event tables, and every amount is stored positive with a direction.
 - **Balance sheet ↔ company value.** Assets minus liabilities must equal the reported company value.
+- **Game ↔ simcotools.** The game's own company value and the public value from simcotools.com agree on every day both have.
 - **No unknown items.** Every traded item must map to the resource dimension, so a game update can't silently drop rows.
 - **Lot matching cross-check.** FIFO-matched lot margins agree with the profit the game itself books on each sale.
 
@@ -58,6 +61,8 @@ game       reference:  companies · products · product_inputs (recipes) · buil
                          ├─ production_runs    ├─ expenses       ├─ building_upgrades
                          └─ bonds · bond_payments
            state:      company_days · stock_days · executives (role periods) · executive_days · buildings
+           public:     market_days (exchange prices per product+quality) · economy_phases · realm_days ·
+                       building_counts   (from simcotools.com)
 
 reporting  daily_kpis · retail_by_quality · partner_summary · supplier_prices ·
            trade_matches (FIFO buy→sell) · reconciliation_checks

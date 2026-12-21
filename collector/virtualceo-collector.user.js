@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         virtualCEO collector
 // @namespace    https://github.com/gautamprasadwork/virtualCEO
-// @version      0.3.0
+// @version      0.4.0
 // @updateURL    https://raw.githubusercontent.com/gautamprasadwork/virtualCEO/main/collector/virtualceo-collector.user.js
 // @downloadURL  https://raw.githubusercontent.com/gautamprasadwork/virtualCEO/main/collector/virtualceo-collector.user.js
 // @description  Once a day (after the game's daily close), exports your company's books from Sim Companies and commits them to your GitHub repo.
@@ -34,7 +34,7 @@
  */
 (function () {
   'use strict';
-  const VERSION = '0.3.0';
+  const VERSION = '0.4.0';
   const TZ = 'Europe/Warsaw';
   const READY_HOUR = 5;                       // game closes the day ~02:10 Warsaw; 05:00 is safely after
   const cfg = {
@@ -136,8 +136,8 @@
       ['warehouse.csv', '/csv/warehouse/'],
     ]) { files[name] = await game(path); await jitter(); }
 
-    files['past_finances.json'] = JSON.stringify(await game('/api/v3/companies/me/past-finances/', 'json'));
-    await jitter();
+    // company value/rank history and admin overhead are no longer asked from the game (v0.4.0):
+    // the daily build takes them from the public simcotools.com API instead (2 fewer game requests).
 
     const ex = await game(`/api/v3/companies/${id}/executives/`, 'json');
     files['executives.json'] = JSON.stringify((ex.executives || []).map((e) => ({
@@ -147,10 +147,9 @@
     })));
     await jitter();
 
-    const ao = +(await game('/api/v2/companies/me/administration-overhead/'));
     files['company.json'] = JSON.stringify({
       company_id: id, company, realm_id: realm, collected_at: new Date().toISOString(),
-      admin_overhead_base: ao, sales_modifier: auth.authCompany?.salesModifier ?? null,
+      sales_modifier: auth.authCompany?.salesModifier ?? null,
       production_modifier: auth.authCompany?.productionModifier ?? null,
       eva_rank: auth.authCompany?.evaRank ?? null, level: auth.authCompany?.level ?? null,
       level_name: auth.levelInfo?.levelName ?? null, xp: auth.levelInfo?.experience ?? null,

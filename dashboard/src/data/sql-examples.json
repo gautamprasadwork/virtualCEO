@@ -1,54 +1,62 @@
 [
- {
-  "title": "Which product and quality earned the most in my stores?",
-  "sql": "select product_name, quality,\n       round(sum(quantity), 1) as units,\n       round(sum(profit))      as profit\nfrom game.transactions\nwhere channel = 'store'\ngroup by product_name, quality\norder by profit desc;"
- },
- {
-  "title": "Which partner sold me each product cheapest?",
-  "sql": "select product_name, quality, partner_name,\n       count(*)                 as deals,\n       round(avg(unit_price), 2) as avg_price\nfrom game.transactions\nwhere channel = 'contract' and direction = 'buy'\ngroup by product_name, quality, partner_name\nqualify rank() over (partition by product_name, quality order by avg(unit_price)) = 1\norder by product_name, quality;"
- },
- {
-  "title": "What raw materials do 100 Satellites need? (recipe join)",
-  "sql": "select i.product_name as input,\n       100 * pi.quantity_per_unit as units_needed,\n       m.building_type_name       as made_in\nfrom game.product_inputs pi\njoin game.products p on p.product_id = pi.product_id\njoin game.products i on i.product_id = pi.input_product_id\nleft join game.building_types m on m.building_type_id = i.made_in_building_type_id\nwhere p.product_name = 'Satellite'\norder by units_needed desc;"
- },
- {
-  "title": "Top 10 partners by volume, with a join to companies",
-  "sql": "select c.company_name, c.role,\n       count(*)                                                   as deals,\n       round(sum(t.amount) filter (where t.direction = 'buy'))  as bought_from,\n       round(sum(t.amount) filter (where t.direction = 'sell')) as sold_to\nfrom game.transactions t\njoin game.companies c on c.company_id = t.partner_id\ngroup by c.company_name, c.role\norder by coalesce(bought_from, 0) + coalesce(sold_to, 0) desc\nlimit 10;"
- },
- {
-  "title": "Company value: daily change and running net profit",
-  "sql": "select day,\n       company_value,\n       company_value - lag(company_value) over (order by day) as value_change,\n       sum(net_profit) over (order by day)                    as running_net_profit\nfrom game.company_days\norder by day;"
- },
- {
-  "title": "Best day for each product in stores",
-  "sql": "with daily as (\n  select product_name, day, sum(profit) as profit\n  from game.transactions\n  where channel = 'store'\n  group by product_name, day\n)\nselect product_name, day, round(profit) as profit\nfrom daily\nqualify row_number() over (partition by product_name order by profit desc) = 1\norder by profit desc;"
- },
- {
-  "title": "Biggest single contracts",
-  "sql": "select time, direction, partner_name, product_name, quality,\n       quantity, unit_price, amount, profit\nfrom game.transactions\nwhere channel = 'contract'\norder by amount desc\nlimit 15;"
- },
- {
-  "title": "Interest paid per bond holder vs what I borrowed",
-  "sql": "with borrowed as (\n  select holder_id, holder_name, sum(amount) as borrowed\n  from game.bonds group by holder_id, holder_name\n), paid as (\n  select holder_id, sum(amount) as interest_paid, count(*) as payments\n  from game.bond_payments group by holder_id\n)\nselect b.holder_name, b.borrowed, p.interest_paid, p.payments,\n       round(100 * p.interest_paid / b.borrowed, 1) as interest_pct_of_loan\nfrom borrowed b join paid p using (holder_id)\norder by interest_paid desc;"
- },
- {
-  "title": "Where the money went: expenses by type per week",
-  "sql": "select date_trunc('week', day) as week, type, direction, round(sum(amount)) as amount\nfrom game.expenses\ngroup by all\norder by week, amount desc;"
- },
- {
-  "title": "Upgrades finished per kind of building",
-  "sql": "select bt.building_type_name, count(*) as upgrades, max(u.level) as highest_level,\n       min(u.day) as first, max(u.day) as last\nfrom game.building_upgrades u\njoin game.building_types bt using (building_type_id)\ngroup by bt.building_type_name\norder by upgrades desc;"
- },
- {
-  "title": "Executives: salary in role, and skill growth",
-  "sql": "select e.executive_name, e.role, e.daily_salary, e.valid_from, e.valid_to,\n       min(d.skill_cfo) as cfo_skill_first, max(d.skill_cfo) as cfo_skill_last\nfrom game.executives e\njoin game.executive_days d\n  on d.executive_id = e.executive_id\n and d.day between e.valid_from and coalesce(e.valid_to, d.day)\ngroup by all\norder by e.valid_from;"
- },
- {
-  "title": "Resale profit and holding time per product (FIFO lots)",
-  "sql": "select p.product_name,\n       count(*)                       as lots,\n       round(sum(t.matched_qty))      as units,\n       round(sum(t.realised_profit))  as realised_profit,\n       round(median(t.hours_held), 1) as median_hours_held\nfrom reporting.trade_matches t\njoin game.products p on p.product_id = t.resource_id\ngroup by p.product_name\norder by realised_profit desc;"
- },
- {
-  "title": "Does the ledger match the game's own statements?",
-  "sql": "-- every difference should be 0\nselect report_day, diff_retail, diff_customers, diff_suppliers,\n       diff_salaries_vs_income_statement, diff_interest_vs_income_statement\nfrom reporting.reconciliation_checks\norder by report_day desc;"
- }
+  {
+    "title": "Which product and quality earned the most in my stores?",
+    "sql": "select product_name, quality,\n       round(sum(quantity), 1) as units,\n       round(sum(profit))      as profit\nfrom game.transactions\nwhere channel = 'store'\ngroup by product_name, quality\norder by profit desc;"
+  },
+  {
+    "title": "Which partner sold me each product cheapest?",
+    "sql": "select product_name, quality, partner_name,\n       count(*)                 as deals,\n       round(avg(unit_price), 2) as avg_price\nfrom game.transactions\nwhere channel = 'contract' and direction = 'buy'\ngroup by product_name, quality, partner_name\nqualify rank() over (partition by product_name, quality order by avg(unit_price)) = 1\norder by product_name, quality;"
+  },
+  {
+    "title": "What raw materials do 100 Satellites need? (recipe join)",
+    "sql": "select i.product_name as input,\n       100 * pi.quantity_per_unit as units_needed,\n       m.building_type_name       as made_in\nfrom game.product_inputs pi\njoin game.products p on p.product_id = pi.product_id\njoin game.products i on i.product_id = pi.input_product_id\nleft join game.building_types m on m.building_type_id = i.made_in_building_type_id\nwhere p.product_name = 'Satellite'\norder by units_needed desc;"
+  },
+  {
+    "title": "Top 10 partners by volume, with a join to companies",
+    "sql": "select c.company_name, c.role,\n       count(*)                                                   as deals,\n       round(sum(t.amount) filter (where t.direction = 'buy'))  as bought_from,\n       round(sum(t.amount) filter (where t.direction = 'sell')) as sold_to\nfrom game.transactions t\njoin game.companies c on c.company_id = t.partner_id\ngroup by c.company_name, c.role\norder by coalesce(bought_from, 0) + coalesce(sold_to, 0) desc\nlimit 10;"
+  },
+  {
+    "title": "Company value: daily change and running net profit",
+    "sql": "select day,\n       company_value,\n       company_value - lag(company_value) over (order by day) as value_change,\n       sum(net_profit) over (order by day)                    as running_net_profit\nfrom game.company_days\norder by day;"
+  },
+  {
+    "title": "Best day for each product in stores",
+    "sql": "with daily as (\n  select product_name, day, sum(profit) as profit\n  from game.transactions\n  where channel = 'store'\n  group by product_name, day\n)\nselect product_name, day, round(profit) as profit\nfrom daily\nqualify row_number() over (partition by product_name order by profit desc) = 1\norder by profit desc;"
+  },
+  {
+    "title": "Biggest single contracts",
+    "sql": "select time, direction, partner_name, product_name, quality,\n       quantity, unit_price, amount, profit\nfrom game.transactions\nwhere channel = 'contract'\norder by amount desc\nlimit 15;"
+  },
+  {
+    "title": "Interest paid per bond holder vs what I borrowed",
+    "sql": "with borrowed as (\n  select holder_id, holder_name, sum(amount) as borrowed\n  from game.bonds group by holder_id, holder_name\n), paid as (\n  select holder_id, sum(amount) as interest_paid, count(*) as payments\n  from game.bond_payments group by holder_id\n)\nselect b.holder_name, b.borrowed, p.interest_paid, p.payments,\n       round(100 * p.interest_paid / b.borrowed, 1) as interest_pct_of_loan\nfrom borrowed b join paid p using (holder_id)\norder by interest_paid desc;"
+  },
+  {
+    "title": "Where the money went: expenses by type per week",
+    "sql": "select date_trunc('week', day) as week, type, direction, round(sum(amount)) as amount\nfrom game.expenses\ngroup by all\norder by week, amount desc;"
+  },
+  {
+    "title": "Upgrades finished per kind of building",
+    "sql": "select bt.building_type_name, count(*) as upgrades, max(u.level) as highest_level,\n       min(u.day) as first, max(u.day) as last\nfrom game.building_upgrades u\njoin game.building_types bt using (building_type_id)\ngroup by bt.building_type_name\norder by upgrades desc;"
+  },
+  {
+    "title": "Executives: salary in role, and skill growth",
+    "sql": "select e.executive_name, e.role, e.daily_salary, e.valid_from, e.valid_to,\n       min(d.skill_cfo) as cfo_skill_first, max(d.skill_cfo) as cfo_skill_last\nfrom game.executives e\njoin game.executive_days d\n  on d.executive_id = e.executive_id\n and d.day between e.valid_from and coalesce(e.valid_to, d.day)\ngroup by all\norder by e.valid_from;"
+  },
+  {
+    "title": "Resale profit and holding time per product (FIFO lots)",
+    "sql": "select p.product_name,\n       count(*)                       as lots,\n       round(sum(t.matched_qty))      as units,\n       round(sum(t.realised_profit))  as realised_profit,\n       round(median(t.hours_held), 1) as median_hours_held\nfrom reporting.trade_matches t\njoin game.products p on p.product_id = t.resource_id\ngroup by p.product_name\norder by realised_profit desc;"
+  },
+  {
+    "title": "Does the ledger match the game's own statements?",
+    "sql": "-- every difference should be 0\nselect report_day, diff_retail, diff_customers, diff_suppliers,\n       diff_salaries_vs_income_statement, diff_interest_vs_income_statement\nfrom reporting.reconciliation_checks\norder by report_day desc;"
+  },
+  {
+    "title": "My sell prices vs the exchange average (market_days)",
+    "sql": "select p.product_name, t.quality, t.channel,\n       round(sum(t.amount) / sum(t.quantity), 2) as my_price,\n       round(sum(t.quantity * m.vwap) / sum(t.quantity), 2) as exchange_vwap\nfrom game.transactions t\njoin game.market_days m on m.product_id = t.product_id and m.quality = t.quality and m.day = t.day\njoin game.products p on p.product_id = t.product_id\nwhere t.direction = 'sell'\ngroup by all\norder by p.product_name, t.quality, t.channel"
+  },
+  {
+    "title": "My rank among all active companies, by day (realm_days)",
+    "sql": "select c.day, c.rank, r.active_companies,\n       round(100.0 * c.rank / r.active_companies, 1) as top_pct, r.economy_phase\nfrom game.company_days c\njoin game.realm_days r using (day)\norder by c.day"
+  }
 ]

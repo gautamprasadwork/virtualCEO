@@ -10,7 +10,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write   # to save the public simcotools data next to the collector's files
   pages: write
   id-token: write
 
@@ -39,13 +39,41 @@ jobs:
       - name: Raw layer - load collected files
         run: python pipeline/load_raw.py --db "$VCEO_DB"
 
-      - name: Clean/Core/Reporting - dbt run
+      - name: Clean/Game/Reporting - dbt run
         working-directory: transform
         run: dbt seed --profiles-dir . && dbt run --profiles-dir .
+
+      # Public market and realm data (simcotools.com). Needs the first run to know which products you trade.
+      # If the API is down the site is still built from the data saved on earlier days.
+      - name: Public data - fetch from simcotools.com
+        continue-on-error: true
+        run: python pipeline/fetch_simcotools.py --db "$VCEO_DB"
+
+      - name: Reload with the public data - raw + dbt run
+        run: python pipeline/load_raw.py --db "$VCEO_DB" && cd transform && dbt run --profiles-dir .
 
       - name: Data quality - dbt test (blocks publishing on failure)
         working-directory: transform
         run: dbt test --profiles-dir .
+
+      - name: Save the public data to the repository (data/raw/<date>/simcotools_*.json)
+        continue-on-error: true
+        env: { GH_TOKEN: "${{ secrets.GITHUB_TOKEN }}" }
+        run: |
+          # push into a fresh clone so a collector commit that arrived meanwhile is never lost
+          mkdir -p /tmp/pub && cp --parents data/raw/*/simcotools_*.json /tmp/pub/ 2>/dev/null || exit 0
+          for i in 1 2 3; do
+            rm -rf /tmp/push
+            git clone -q --depth 1 --branch "$GITHUB_REF_NAME" "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" /tmp/push
+            cp -r /tmp/pub/data /tmp/push/ && cd /tmp/push
+            git add data/raw/*/simcotools_*.json
+            git diff --cached --quiet && { echo "nothing new"; exit 0; }
+            git -c user.name="virtualCEO pipeline" -c user.email="actions@users.noreply.github.com" \
+                commit -q -m "data: public simcotools data $(date -u +%F)"
+            git push -q origin "HEAD:$GITHUB_REF_NAME" && exit 0
+            cd "$GITHUB_WORKSPACE"; sleep 5
+          done
+          exit 1
 
       - name: Lineage docs
         working-directory: transform

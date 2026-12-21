@@ -270,6 +270,8 @@ models:
       - {name: construction_spend, description: "Spent on construction (not in the ledger)."}
       - {name: stock_revaluation, description: "Gain or loss from re-valuing stock."}
       - {name: company_id, description: "Your company; joins companies.company_id."}
+      - {name: eva_rank, description: "Rank by economic value added (simcotools.com)."}
+      - {name: workers, description: "Workers employed in your buildings (simcotools.com)."}
       - {name: level, description: "Company level (from 8 Dec)."}
       - {name: level_name, description: "Level title, such as Sole trader (from 22 Dec)."}
       - {name: xp, description: "Experience points (from 22 Dec)."}
@@ -312,6 +314,55 @@ models:
       - {name: selling_price, description: "Price on sale."}
 
   # ---------------- reporting: dashboard-ready answers ----------------
+  - name: game_market_days
+    description: >
+      One row = one product at one quality on the exchange on one day: open, high, low and close
+      prices, units traded and the volume-weighted average price. Public data from simcotools.com,
+      for every product and quality you traded or held. Same money unit as transactions.
+    columns:
+      - {name: day, description: "Exchange day (UTC).", tests: [not_null]}
+      - name: product_id
+        description: "Product; joins products.product_id."
+        tests: [not_null, {relationships: {to: ref('game_products'), field: product_id}}]
+      - {name: quality, description: "Quality level."}
+      - {name: open_price, description: "First trade price of the day."}
+      - {name: high_price, description: "Highest trade price of the day."}
+      - {name: low_price, description: "Lowest trade price of the day."}
+      - {name: close_price, description: "Last trade price of the day."}
+      - {name: volume, description: "Units traded on the exchange that day."}
+      - {name: vwap, description: "Volume-weighted average price: what a unit really sold for on average."}
+
+  - name: game_economy_phases
+    description: One row = one period of one economy phase (boom, normal, recession) in the realm. Public data from simcotools.com.
+    columns:
+      - {name: economy_phase, description: "boom, normal or recession.", tests: [not_null]}
+      - {name: starts_at, description: "When the phase began.", tests: [not_null, unique]}
+      - {name: ends_at, description: "When the phase ended (or is due to end)."}
+      - {name: days, description: "Length in days."}
+
+  - name: game_realm_days
+    description: One row = the whole Magnates realm on one day. Public data from simcotools.com.
+    columns:
+      - {name: day, description: "Realm day.", tests: [unique, not_null]}
+      - {name: active_companies, description: "Companies active that day."}
+      - {name: companies_value, description: "Value of all companies together."}
+      - {name: total_buildings, description: "Buildings in the realm."}
+      - {name: bonds_sold, description: "Bonds sold by all companies together."}
+      - {name: economy_phase, description: "Economy phase that day."}
+
+  - name: game_building_counts
+    description: >
+      One row = one building type in the realm on one fetch day: how many exist and their share of
+      all buildings. Shows how crowded each business is. Public data from simcotools.com, from 21 Dec.
+    columns:
+      - {name: day, description: "Fetch day.", tests: [not_null]}
+      - name: building_type_id
+        description: "Building type; joins building_types.building_type_id."
+        tests: [{relationships: {to: ref('game_building_types'), field: building_type_id}}]
+      - {name: building_name, description: "Building name."}
+      - {name: buildings_in_realm, description: "How many of these buildings exist in the realm."}
+      - {name: share, description: "Share of all buildings in the realm (0-1)."}
+
   - name: daily_kpis
     description: One row per day with the headline numbers used across the dashboards.
     columns:

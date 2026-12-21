@@ -14,7 +14,10 @@ select
     date_trunc('week', d)::date               as week_start,
     strftime(d, '%Y-%m')                      as month,
     dayname(d)                                as weekday,
-    ph.economy_phase,
+    coalesce(ph.economy_phase, r.economy_phase,
+             (select max(economy_phase) from {{ ref('clean_simcotools_phases') }} sp
+              where d::timestamptz >= sp.starts_at and d::timestamptz < sp.ends_at)) as economy_phase,   -- collector, else simcotools
     d::date > (select max(report_day) from {{ ref('clean_report_days') }}) as is_open_day
 from bounds, range(bounds.lo, bounds.hi + interval 1 day, interval 1 day) t(d)
 left join phase ph on ph.day = d::date
+left join {{ ref('clean_simcotools_realm_days') }} r on r.day = d::date

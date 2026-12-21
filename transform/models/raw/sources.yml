@@ -26,3 +26,15 @@ sources:
         description: Company settings, level, experience and economy phase on each collection day (JSON).
       - name: buildings
         description: Buildings (stores, factories) with their level, as loaded by the game in the browser (JSON). Collected from v0.3.0 of the collector.
+      - name: simcotools_company_history
+        description: Public daily company value, rank, workers and bonds from simcotools.com (JSON, one row per day).
+      - name: simcotools_company
+        description: Public company snapshot from simcotools.com on each fetch day (level, rating, admin overhead, buildings).
+      - name: simcotools_phases
+        description: Economy phase periods of the realm from simcotools.com.
+      - name: simcotools_realm_days
+        description: One row per realm day from simcotools.com (active companies, total value, phase).
+      - name: simcotools_building_counts
+        description: Number of buildings of each type in the realm on each fetch day, from simcotools.com.
+      - name: simcotools_market
+        description: Daily exchange candles (open, high, low, close, volume, VWAP) per product and quality, from simcotools.com.

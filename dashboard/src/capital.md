@@ -95,11 +95,23 @@ display(pick == null
 
 ## Stock on hand (latest snapshot in range)
 
+Each product at what it cost you and at the exchange's last closing price for the same quality (public prices from simcotools.com). "Market − cost" is what you would gain (or lose) by selling everything at that price, before the exchange fee. Products with no exchange trades show no market price.
+
 ```js
-dataTable(invLast, {filename: "stock-on-hand",
-  columns: ["snapshot_date", "resource_name", "quality", "quantity", "unit_cost", "cost_value"],
-  header: {snapshot_date: "Snapshot", resource_name: "Product", quality: "Q", quantity: "Units", unit_cost: "Cost / unit", cost_value: "Value at cost"},
-  format: {resource_name: productCell, quantity: num, unit_cost: usd, cost_value: usd},
+const mv = invLast.filter((d) => d.market_value != null);
+display(html`<div class="grid grid-cols-3">
+  <div class="card"><h2>Stock at cost</h2><span class="big">${usdShort(d3.sum(invLast, (d) => d.cost_value))}</span><br>${num(invLast.length)} product/quality lines</div>
+  <div class="card"><h2>Stock at market price</h2><span class="big">${usdShort(d3.sum(mv, (d) => d.market_value))}</span><br>for the ${num(mv.length)} lines the exchange prices</div>
+  <div class="card"><h2>Market − cost</h2><span class="big">${usdShort(d3.sum(mv, (d) => d.market_value - d.cost_value))}</span><br>${pct0(d3.sum(mv, (d) => d.market_value) / d3.sum(mv, (d) => d.cost_value) - 1)} on those lines</div>
+</div>`);
+```
+
+```js
+dataTable(invLast.map((d) => ({...d, gain: d.market_value == null ? null : d.market_value - d.cost_value})), {filename: "stock-on-hand",
+  columns: ["snapshot_date", "resource_name", "quality", "quantity", "unit_cost", "cost_value", "market_price", "market_value", "gain"],
+  header: {snapshot_date: "Snapshot", resource_name: "Product", quality: "Q", quantity: "Units", unit_cost: "Cost / unit", cost_value: "Value at cost",
+           market_price: "Market price", market_value: "Value at market", gain: "Market − cost"},
+  format: {resource_name: productCell, quantity: num, unit_cost: usd, cost_value: usd, market_price: usd, market_value: usd, gain: usd},
   sort: "cost_value", reverse: true
 })
 ```
