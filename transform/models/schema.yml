@@ -173,18 +173,47 @@ models:
         tests: [{accepted_values: {values: ['me', 'supplier', 'customer', 'both', 'bond holder']}}]
 
   - name: game_products
-    description: One row = one product in the game (the full list, traded or not).
+    description: "One row = one product in the game (the full catalogue, traded or not), with where it is made and sold."
     columns:
       - {name: product_id, description: "The game's resource id (Tree = 150, Power = 1).", tests: [unique, not_null]}
       - {name: product_name, description: "Name in the game.", tests: [unique, not_null]}
       - {name: sector, description: "Group such as Agriculture or Aerospace."}
+      - name: made_in_building_type_id
+        description: "Kind of building that produces it; joins building_types."
+        tests: [{relationships: {to: ref('game_building_types'), field: building_type_id}}]
+      - name: sold_in_building_type_id
+        description: "Store or sales office that sells it to the public, if any; joins building_types."
+        tests: [{relationships: {to: ref('game_building_types'), field: building_type_id}}]
+      - {name: units_per_hour_level1, description: "Production speed of a level-1 building, before bonuses. For trees it depends on quality (the longer it grows, the higher the quality)."}
+      - {name: transport_per_unit, description: "Transport units needed per unit."}
+      - {name: is_exchange_tradable, description: "Can be bought and sold on the exchange."}
+      - {name: is_research, description: "Is a research product."}
+      - {name: production_season, description: "Season it can be produced in, if seasonal."}
+      - {name: retail_season, description: "Season it sells in stores, if seasonal (Tree = Xmas)."}
+
+  - name: game_product_inputs
+    description: "One row = one input needed to make one unit of a product (the game's recipe). Satellite needs 8 x product 79, 4 x 80, 2 x 82 and 1 x 88."
+    columns:
+      - name: product_id
+        description: "Product being made; joins products."
+        tests: [not_null, {relationships: {to: ref('game_products'), field: product_id}}]
+      - name: input_product_id
+        description: "Product used up; joins products."
+        tests: [not_null, {relationships: {to: ref('game_products'), field: product_id}}]
+      - {name: quantity_per_unit, description: "Units of the input needed for one unit."}
 
   - name: game_building_types
-    description: One row = one kind of building you have built (code and name as the ledger reports them).
+    description: "One row = one kind of building in the game (the full catalogue), and when you first built one."
     columns:
-      - {name: building_type_id, description: "The game's building code (Xmas market = 50).", tests: [unique, not_null]}
-      - {name: building_type_name, description: "Name in the game."}
-      - {name: first_seen, description: "First time it appears in the ledger."}
+      - {name: building_type_id, description: "The game's building code (Xmas market = 50), as used in the ledger.", tests: [unique, not_null]}
+      - {name: building_type_name, description: "Name in the game.", tests: [not_null]}
+      - name: category
+        description: "production, sales, seasonal, research and so on."
+        tests: [not_null]
+      - {name: construction_units, description: "Construction units needed to build level 1."}
+      - {name: build_hours, description: "Hours to build level 1."}
+      - {name: salary_modifier, description: "Wage level of the building compared with the average."}
+      - {name: first_built, description: "When you first finished building one (empty = never built)."}
 
   - name: game_calendar
     description: One row = one game day covered by the data.

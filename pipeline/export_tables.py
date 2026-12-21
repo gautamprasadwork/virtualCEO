@@ -16,7 +16,7 @@ import duckdb
 SCHEMAS = ["game", "reporting", "clean", "lookup"]   # game first: the public model. raw keeps whole file text; use the .duckdb download for it
 ADVANCED = {"clean", "lookup"}
 # Reading order for the public model (reference -> events -> state); anything else follows alphabetically.
-ORDER = ["companies", "products", "building_types", "calendar", "transactions", "production_runs", "expenses",
+ORDER = ["companies", "products", "product_inputs", "building_types", "calendar", "transactions", "production_runs", "expenses",
          "bonds", "bond_payments", "building_upgrades", "money_movements", "company_days", "stock_days",
          "executives", "executive_days", "buildings"]
 # Columns that mean the same everywhere get the same description when a table does not set its own.

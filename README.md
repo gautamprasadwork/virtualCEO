@@ -27,8 +27,8 @@ flowchart LR
 | Store | Git (`data/raw/`) | Immutable raw files, one folder per day, full audit trail |
 | `raw` | Python + DuckDB | Full refresh from all raw folders (idempotent); every file also kept as text with its SHA-256 (`raw.file_log`) |
 | `clean` | dbt (views) | Typing, de-duplication (the ledger arrives with overlapping rows), parsing partner/product/side from free text and JSON, assigning each transaction to its **report day** with an as-of join |
-| `lookup` | dbt seeds | Products with sector, transaction types |
-| `game` | dbt | The public model: 16 readable tables. Every ledger line is stored once in `money_movements`; six event tables are views over it |
+| `lookup` | dbt seeds | The game catalogue (151 products, 345 recipe lines, 54 building types) taken once from the game's public static files, plus transaction types |
+| `game` | dbt | The public model: 17 readable tables. Every ledger line is stored once in `money_movements`; six event tables are views over it |
 | `reporting` | dbt | Built on `game`: daily KPIs, partner summary, supplier prices, retail by quality, buy→sell trade matching (FIFO), reconciliation |
 | Quality | dbt tests | Uniqueness, not-null, referential integrity, accepted values, plus 3 business checks (below) |
 | Serve | Observable Framework (DuckDB-WASM in the browser), GitHub Pages | Static, always-on site with date-range filters; no server to sleep or pay for |
@@ -52,7 +52,7 @@ every column described, ids join by the same name.
 raw        files exactly as collected (+ file_log with SHA-256)
 clean      the same tables, typed and de-duplicated
 
-game       reference:  companies · products · building_types · calendar
+game       reference:  companies · products · product_inputs (recipes) · building_types · calendar
            events:     money_movements (every ledger line, stored once)
                          ├─ transactions       (store, contract and exchange buys/sells; cost and profit)
                          ├─ production_runs    ├─ expenses       ├─ building_upgrades
@@ -61,7 +61,8 @@ game       reference:  companies · products · building_types · calendar
 
 reporting  daily_kpis · retail_by_quality · partner_summary · supplier_prices ·
            trade_matches (FIFO buy→sell) · reconciliation_checks
-lookup     product and transaction-type lists kept in the repo (dbt seeds)
+lookup     game catalogue kept in the repo (dbt seeds): products, recipes, building types.
+           Refresh with `node pipeline/extract_catalogue.mjs <index.js> <en.json>` (the game's public static files)
 ```
 
 Design rules: each fact is stored once (cost, profit and names are calculated in views); money is

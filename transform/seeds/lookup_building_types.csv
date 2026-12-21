@@ -1,0 +1,55 @@
+building_type_id,building_type_name,category,construction_units,build_hours,salary_modifier
+1,Automotive R&D,research,40,6,1.6
+2,Breeding laboratory,research,28,5,1.2
+3,Chemistry laboratory,research,28,5,1.2
+4,Hardware store,sales,4,4,0.5
+5,Slaughterhouse,production,6,4,1.2
+6,Fashion & Design,research,21,2,1.3
+7,General contractor,production,14,2,1
+8,Physics laboratory,research,48,7,1.7
+9,Mill,production,8,3,1.1
+10,Bakery,production,11,5,1.3
+11,Food processing plant,production,25,6,1.1
+12,Launch pad,research,36,9,1.5
+13,Catering,production,30,4,1.9
+14,Bank,other,40,8,0
+15,Concrete plant,production,17,5,1.1
+16,Plant research center,research,30,5,1.3
+17,Kitchen,research,24,4,1.5
+18,Restaurant,sales,26,3,2
+19,Software R&D,research,19,3,1.7
+20,Construction factory,production,21,6,1.4
+21,Car factory,production,27,6,1.3
+22,Car dealership,sales,6,3,1.1
+23,Temple,recreation,40,12,0
+24,Park,recreation,40,12,0
+25,Lake,recreation,40,12,0
+26,Beverage factory,production,4,2,0.7
+27,Aerospace factory,production,31,6,1.7
+28,Aerospace electronics,production,41,6,2.1
+29,Vertical integration facility,production,33,3,2.2
+30,Hangar,production,29,3,2.2
+31,Gas station,sales,7,2,1
+32,Sales offices,sales,18,2,1.7
+33,Electronics store,sales,5,1,0.5
+34,Propulsion factory,production,30,7,1.8
+35,Power plant,production,15,3,1.2
+36,Ranch,production,3,2,0.4
+37,Grocery store,sales,3,1,0.4
+38,Fashion store,sales,5,3,0.9
+39,Electronics factory,production,24,5,1.1
+40,Mine,production,7,4,0.8
+41,Fashion factory,production,4,2,0.4
+42,Oil rig,production,20,4,1.5
+43,Farm,production,2,1,0.3
+44,Quarry,production,7,3,0.8
+45,Refinery,production,20,4,1.4
+46,Shipping depot,production,15,3,0.9
+47,Water reservoir,production,6,2,1
+48,Factory,production,14,3,1.2
+49,Halloween market,seasonal,4,2,0.6
+50,Xmas market,seasonal,5,2,0.7
+51,Forest nursery,production,5,2,0.23
+52,Academy,other,19,8,0
+53,Beach market,seasonal,3,2,0.7
+54,Spring market,seasonal,2,1,0.7

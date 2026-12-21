@@ -15,6 +15,8 @@ seeds:
     +schema: lookup
     lookup_products: {+alias: products}
     lookup_transaction_types: {+alias: transaction_types}
+    lookup_product_inputs: {+alias: product_inputs}
+    lookup_building_types: {+alias: building_types}
 
 # Layers (schemas in the database):
 #   raw       - files as collected (loaded by pipeline/load_raw.py, not dbt)
