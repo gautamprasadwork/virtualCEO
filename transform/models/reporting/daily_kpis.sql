@@ -1,42 +1,51 @@
--- One row per game day: the headline numbers for the dashboard.
+-- Grain: one game day. The headline numbers for the dashboard.
 with trade as (
-    select report_day,
-        sum(contract_value) filter (where side='sell') as contract_sales,
-        sum(contract_value) filter (where side='buy')  as contract_purchases,
-        sum(game_profit)                               as contract_profit,
-        count(*)                                       as contracts
-    from {{ ref('contract_trades') }} group by 1
-), retail as (
-    select report_day, sum(revenue) retail_revenue, sum(units) retail_units,
-           sum(gross_profit) retail_gross_profit
-    from {{ ref('retail_sales') }} group by 1
+    select day,
+        sum(amount) filter (where channel = 'contract' and direction = 'sell') as contract_sales,
+        sum(amount) filter (where channel = 'contract' and direction = 'buy')  as contract_purchases,
+        sum(profit) filter (where channel = 'contract')                        as contract_profit,
+        count(*)    filter (where channel = 'contract')                        as contracts,
+        sum(amount) filter (where channel = 'store')                           as retail_revenue,
+        sum(quantity) filter (where channel = 'store')                         as retail_units,
+        sum(profit) filter (where channel = 'store')                           as retail_gross_profit
+    from {{ ref('game_transactions') }} group by 1
 ), partners as (
-    select report_day, partner_key, sum(contract_value) v
-    from {{ ref('contract_trades') }} group by all
+    select day, partner_id, sum(amount) v
+    from {{ ref('game_transactions') }} where channel = 'contract' group by all
 ), conc as (
-    select report_day,
-        sum(v) filter (where rk <= 3) / nullif(sum(v),0) as top3_partner_share,
-        count(distinct partner_key) as active_partners
-    from (select *, row_number() over (partition by report_day order by v desc) rk from partners)
+    select day,
+        sum(v) filter (where rk <= 3) / nullif(sum(v), 0) as top3_partner_share,
+        count(distinct partner_id) as active_partners
+    from (select *, row_number() over (partition by day order by v desc) rk from partners)
     group by 1
+), interest as (
+    select day, sum(amount) as interest_paid from {{ ref('game_bond_payments') }} group by 1
 )
 select
-    d.date_day as report_day, d.days_to_xmas,
-    co.company_rank, co.rank_gain, co.company_value, co.value_change, co.value_change_pct,
-    p.sales, p.gross_profit, p.gross_margin, p.net_income, p.net_margin,
-    p.other_comprehensive_income, p.total_comprehensive_income,
-    b.cash, b.accounts_receivable, b.inventory_at_cost, b.valuation_allowance_pct,
-    cf.net_cash_change,
+    c.day                                         as report_day,
+    d.rank                                        as company_rank,
+    lag(d.rank) over w - d.rank                   as rank_gain,
+    d.company_value,
+    d.company_value - lag(d.company_value) over w as value_change,
+    d.company_value / nullif(lag(d.company_value) over w, 0) - 1 as value_change_pct,
+    d.sales,
+    d.sales - d.cost_of_goods                     as gross_profit,
+    (d.sales - d.cost_of_goods) / nullif(d.sales, 0) as gross_margin,
+    d.net_profit                                  as net_income,
+    d.net_profit / nullif(d.sales, 0)             as net_margin,
+    d.stock_revaluation                           as other_comprehensive_income,
+    d.net_profit + d.stock_revaluation            as total_comprehensive_income,
+    d.cash, d.receivables                         as accounts_receivable,
+    d.stock_at_cost                               as inventory_at_cost,
+    1 - d.stock_value / nullif(d.stock_at_cost, 0) as valuation_allowance_pct,
     t.contracts, t.contract_sales, t.contract_purchases, t.contract_profit,
-    r.retail_revenue, r.retail_units, r.retail_gross_profit,
-    r.retail_gross_profit / nullif(r.retail_revenue,0) as retail_margin,
-    c.top3_partner_share, c.active_partners,
-    -p.bond_interest_expense / nullif(p.net_income,0) as interest_to_profit
-from {{ ref('calendar') }} d
-left join {{ ref('daily_company_value') }} co on co.report_day = d.date_day
-left join {{ ref('daily_income_statement') }} p on p.report_day = d.date_day
-left join {{ ref('daily_balance_sheet') }} b on b.report_day = d.date_day
-left join {{ ref('daily_cash_flow') }} cf on cf.report_day = d.date_day
-left join trade t on t.report_day = d.date_day
-left join retail r on r.report_day = d.date_day
-left join conc c on c.report_day = d.date_day
+    t.retail_revenue, t.retail_units, t.retail_gross_profit,
+    t.retail_gross_profit / nullif(t.retail_revenue, 0) as retail_margin,
+    k.top3_partner_share, k.active_partners,
+    i.interest_paid / nullif(d.net_profit, 0)     as interest_to_profit
+from {{ ref('game_calendar') }} c
+left join {{ ref('game_company_days') }} d on d.day = c.day
+left join trade t on t.day = c.day
+left join conc k on k.day = c.day
+left join interest i on i.day = c.day
+window w as (order by c.day)

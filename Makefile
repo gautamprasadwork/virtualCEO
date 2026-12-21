@@ -6,7 +6,7 @@ export VCEO_DB := $(abspath $(DB))
 raw:               ## load every raw folder into DuckDB schema `raw` (idempotent full refresh)
 	python pipeline/load_raw.py --db $(DB)
 
-transform:         ## lookup seeds + clean + core + reporting
+transform:         ## lookup seeds + clean + game + reporting
 	cd transform && dbt seed --profiles-dir . -q && dbt run --profiles-dir . -q
 
 test:              ## data-quality & reconciliation tests

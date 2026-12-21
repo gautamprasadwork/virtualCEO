@@ -44,7 +44,7 @@ result.error
 
 ## Tables
 
-Four layers, each built from the one before: **clean** (game files typed and de-duplicated), **core** (one table per business event or daily snapshot, plus reference lists), **reporting** (ready-made answers) and **lookup** (product and transaction-type lists). Click a table name to preview it; open it to see its columns.
+Start with **game**: 16 tables where one row is one thing (one company, one deal, one day), every column is explained and every id joins by the same name (`product_id` → `products.product_id`). **reporting** holds ready-made answers built on them. Open a table to see its columns and three sample rows; click its name to query it.
 
 ```js
 schemaBrowser(manifest, ed)

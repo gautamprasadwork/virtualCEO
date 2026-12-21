@@ -37,120 +37,252 @@ models:
   - name: clean_report_days
     description: One row per daily statement, with the time window it covers.
 
-  # ---------------- core: reference tables ----------------
-  - name: calendar
-    description: One row per day in the data, with week, weekday and days to Christmas.
-    columns:
-      - name: date_day
-        tests: [unique, not_null]
-  - name: products
-    description: Every product in the game with its sector (e.g. Tree, Agriculture).
-    columns:
-      - name: resource_id
-        tests: [unique, not_null]
-  - name: trading_partners
-    description: Every company you traded with, first and last trade, and whether it was a supplier, customer or both.
-    columns:
-      - name: partner_key
-        tests: [unique, not_null]
-  - name: transaction_types
-    description: The ledger categories (sales, contract, market, construction, ...) and where each lands in the cash flow.
-    columns:
-      - name: category
-        tests: [unique, not_null]
-  - name: core_executives
-    description: Everyone who has worked on the management team, with their latest role.
-    columns:
-      - name: executive_id
-        tests: [unique, not_null]
-
-  # ---------------- core: business events (one row per transaction) ----------------
-  - name: all_transactions
-    description: The full ledger, one row per transaction, linked to category, partner and product.
-    columns:
-      - name: transaction_id
-        tests: [unique, not_null]
-      - name: category
-        tests:
-          - relationships: {to: ref('transaction_types'), field: category}
-      - name: partner_key
-        tests:
-          - relationships: {to: ref('trading_partners'), field: partner_key}
-  - name: retail_sales
+  # ---------------- game: the public data model (one row = one thing) ----------------
+  - name: game_money_movements
     description: >
-      Store payouts. Stores pay in instalments while an order sells, so `units`
-      (revenue / price) can be fractional; `gross_profit` = revenue - units x cost per unit.
+      One row = one ledger line, typed once. Stores every money movement exactly once; the six
+      event tables (transactions, production_runs, expenses, bonds, bond_payments,
+      building_upgrades) are views over it. Money is positive with a direction.
     columns:
-      - name: transaction_id
-        tests: [unique, not_null]
-      - name: resource_id
-        tests:
-          - not_null
-          - relationships: {to: ref('products'), field: resource_id}
-      - name: units
+      - {name: transaction_id, description: "The game's ledger id.", tests: [unique, not_null]}
+      - {name: time, description: "When it happened (exact timestamp)."}
+      - {name: day, description: "Game day it belongs to (a day closes about 02:10 Warsaw time).", tests: [not_null]}
+      - name: movement_type
+        description: "Which view the row belongs to."
+        tests: [not_null, {accepted_values: {values: ['trade', 'production', 'expense', 'bond_sale', 'bond_interest', 'upgrade']}}]
+      - {name: channel, description: "For trades: store, contract or exchange."}
+      - {name: category, description: "The game's own ledger category."}
+      - name: direction
+        description: "buy/sell for trades, in/out for everything else."
+        tests: [not_null, {accepted_values: {values: ['buy', 'sell', 'in', 'out']}}]
+      - name: amount
+        description: "Money, always positive."
         tests: [not_null]
-  - name: contract_trades
-    description: Direct B2B deals with other companies (no exchange fee), buy or sell, with game-reported profit.
-    columns:
-      - name: transaction_id
-        tests: [unique, not_null]
-      - name: resource_id
-        tests:
-          - not_null
-          - relationships: {to: ref('products'), field: resource_id}
-      - name: side
-        tests:
-          - not_null
-          - accepted_values: {values: ['buy', 'sell']}
-  - name: exchange_trades
-    description: Purchases and sales on the public exchange.
-    columns:
-      - name: transaction_id
-        tests: [unique, not_null]
-  - name: production_runs
-    description: Goods produced in your own buildings, with cost.
-  - name: construction_jobs
-    description: Buildings built or upgraded, with building type, level and cost.
-  - name: finance_transactions
-    description: Money movements that are not trading - bonds, interest, salaries, fees, taxes, rewards.
+      - name: partner_id
+        description: "Company on the other side; joins companies.company_id."
+        tests: [{relationships: {to: ref('game_companies'), field: company_id}}]
+      - name: product_id
+        description: "Product involved; joins products.product_id."
+        tests: [{relationships: {to: ref('game_products'), field: product_id}}]
+      - {name: quality, description: "Quality level."}
+      - {name: quantity, description: "Units. Store sales: amount / price, kept as fractions."}
+      - {name: unit_price, description: "Price per unit."}
+      - {name: unit_cost, description: "Cost per unit sold, as the game reports it (store: unit_cogs; contract/exchange sells: (amount - profit) / quantity)."}
+      - {name: game_profit, description: "Profit the game booked on a contract or exchange sale."}
+      - {name: building_type_id, description: "Kind of building (the ledger never says which individual building)."}
+      - {name: building_name, description: "Building name as shown in the game."}
+      - {name: building_level, description: "Level reached, for upgrades."}
+      - {name: executive_name, description: "Executive involved, for training and hiring fees."}
+      - {name: interest_rate_pct_per_day, description: "Bond interest in % per day."}
+      - {name: bond_value, description: "Value of the bonds an interest payment is for."}
+      - {name: bonds_count, description: "Number of bonds sold."}
+      - {name: description, description: "The game's own text."}
+      - {name: is_open_day, description: "True while the game day is still running (not yet in the statements)."}
 
-  # ---------------- core: daily snapshots (one row per day) ----------------
-  - name: daily_income_statement
-    description: Income statement per day plus gross and net margin.
+  - name: game_transactions
+    description: >
+      One row = one buy or sell of goods: in your stores, by contract or on the exchange.
+      Store sales arrive as several small payouts. Cost and profit are exact (the game reports them).
     columns:
-      - name: report_day
-        tests: [unique, not_null]
-  - name: daily_balance_sheet
-    description: Balance sheet per day plus inventory at cost and company value.
-    columns:
-      - name: report_day
-        tests: [unique, not_null]
-  - name: daily_cash_flow
-    description: Cash in and out per day by source, plus net change.
-    columns:
-      - name: report_day
-        tests: [unique, not_null]
-  - name: daily_company_value
-    description: Company value and rank per day, with day-on-day change.
-    columns:
-      - name: report_day
-        tests: [unique, not_null]
-  - name: daily_company_profile
-    description: Level, XP, XP to next level, rank, economy phase and settings per collection day.
-    columns:
-      - name: snapshot_date
-        tests: [unique, not_null]
-  - name: daily_inventory
-    description: Stock per product and quality per day, with value at cost.
-    columns:
-      - name: resource_id
-        tests: [not_null]
-  - name: daily_executives
-    description: Each executive per day - role, skills, salary, age.
-  - name: daily_buildings
-    description: Each building per day - level and what it was doing (e.g. a store selling 30 Q4 trees at $8,445).
+      - {name: transaction_id, description: "The game's ledger id.", tests: [unique, not_null]}
+      - {name: time, description: "When it happened."}
+      - {name: day, description: "Game day."}
+      - name: channel
+        description: "store, contract or exchange."
+        tests: [not_null, {accepted_values: {values: ['store', 'contract', 'exchange']}}]
+      - name: direction
+        description: "buy or sell."
+        tests: [not_null, {accepted_values: {values: ['buy', 'sell']}}]
+      - {name: partner_id, description: "Company on the other side; empty for store sales."}
+      - {name: partner_name, description: "Their name."}
+      - {name: product_id, description: "Product traded.", tests: [not_null]}
+      - {name: product_name, description: "Product name.", tests: [not_null]}
+      - {name: quality, description: "Quality level. Empty for exchange buys (the game does not report it)."}
+      - {name: quantity, description: "Units. Store sales: amount / price, so fractions."}
+      - {name: unit_price, description: "Price per unit."}
+      - {name: amount, description: "Money paid or received, always positive."}
+      - {name: unit_cost, description: "Your cost per unit sold (sells only)."}
+      - {name: cost, description: "unit_cost x quantity (sells only)."}
+      - {name: profit, description: "amount - cost (sells only)."}
+      - {name: store_type_id, description: "Kind of store that sold it (store sales only)."}
+      - {name: store_name, description: "Store name as shown, can be your own name."}
 
-  # ---------------- reporting: dashboard-ready ----------------
+  - name: game_production_runs
+    description: One row = one production order in one of your buildings, or a refund of unpaid wages when an order is cancelled.
+    columns:
+      - {name: transaction_id, description: "The game's ledger id.", tests: [unique, not_null]}
+      - {name: building_type_id, description: "Kind of building that made it."}
+      - {name: product_id, description: "Product made."}
+      - {name: quantity, description: "Units ordered. Empty for tree nurturing (not reported)."}
+      - {name: unit_cost, description: "Cost per unit."}
+      - {name: amount, description: "Money, always positive."}
+      - {name: direction, description: "out = order, in = refund."}
+
+  - name: game_expenses
+    description: One row = any money movement that is not a trade, production, bond or upgrade (salaries, fees, overhead, rewards, events).
+    columns:
+      - {name: transaction_id, description: "The game's ledger id.", tests: [unique, not_null]}
+      - name: type
+        description: "What kind of payment."
+        tests: [{accepted_values: {values: ['executive salaries', 'executive training', 'hiring fees', 'exchange fees', 'accounting overhead', 'stock loss', 'game reward', 'research bought', 'event']}}]
+      - {name: direction, description: "out or in."}
+      - {name: amount, description: "Always positive."}
+      - {name: product_id, description: "Product, for exchange fees."}
+      - {name: executive_name, description: "Executive, for training and hiring fees."}
+
+  - name: game_bonds
+    description: One row = one sale of your bonds to one company (you borrowing money).
+    columns:
+      - {name: transaction_id, description: "The game's ledger id.", tests: [unique, not_null]}
+      - {name: holder_id, description: "Company that bought the bonds; joins companies. A holder can buy more than once.", tests: [not_null]}
+      - {name: holder_name, description: "Their name."}
+      - {name: bonds_count, description: "Number of bonds."}
+      - {name: amount, description: "Money borrowed."}
+      - {name: interest_rate_pct_per_day, description: "Interest in % per day (0.5 = $700 a day on $140,000)."}
+
+  - name: game_bond_payments
+    description: "One row = one interest payment to one bond holder. Join to bonds on holder_id (sum bonds per holder first, because a holder can buy more than once)."
+    columns:
+      - {name: transaction_id, description: "The game's ledger id.", tests: [unique, not_null]}
+      - name: holder_id
+        description: "Who was paid."
+        tests: [not_null, {relationships: {to: ref('game_bonds'), field: holder_id}}]
+      - {name: bond_value, description: "Value of the bonds the payment is for."}
+      - {name: amount, description: "Interest paid, always positive."}
+
+  - name: game_building_upgrades
+    description: One row = one finished construction or upgrade. The game logs the kind of building and the level reached, not which building.
+    columns:
+      - {name: transaction_id, description: "The game's ledger id.", tests: [unique, not_null]}
+      - name: building_type_id
+        description: "Kind of building."
+        tests: [not_null, {relationships: {to: ref('game_building_types'), field: building_type_id}}]
+      - {name: building_name, description: "Name shown, can be your own name."}
+      - {name: level, description: "Level reached."}
+
+  - name: game_companies
+    description: One row = one company, yours and every company you dealt with. A new partner appears the morning after the first deal.
+    columns:
+      - {name: company_id, description: "Yours: the game's id. Partners: number from a hash of the name, so it never changes.", tests: [unique, not_null]}
+      - {name: company_name, description: "Name in the game.", tests: [not_null]}
+      - {name: is_me, description: "True for your company only."}
+      - {name: first_deal_day, description: "First day you dealt with them."}
+      - {name: last_deal_day, description: "Latest day you dealt with them."}
+      - name: role
+        description: "me, supplier, customer, both or bond holder."
+        tests: [{accepted_values: {values: ['me', 'supplier', 'customer', 'both', 'bond holder']}}]
+
+  - name: game_products
+    description: One row = one product in the game (the full list, traded or not).
+    columns:
+      - {name: product_id, description: "The game's resource id (Tree = 150, Power = 1).", tests: [unique, not_null]}
+      - {name: product_name, description: "Name in the game.", tests: [unique, not_null]}
+      - {name: sector, description: "Group such as Agriculture or Aerospace."}
+
+  - name: game_building_types
+    description: One row = one kind of building you have built (code and name as the ledger reports them).
+    columns:
+      - {name: building_type_id, description: "The game's building code (Xmas market = 50).", tests: [unique, not_null]}
+      - {name: building_type_name, description: "Name in the game."}
+      - {name: first_seen, description: "First time it appears in the ledger."}
+
+  - name: game_calendar
+    description: One row = one game day covered by the data.
+    columns:
+      - {name: day, description: "The game day.", tests: [unique, not_null]}
+      - {name: week_start, description: "Monday of that week."}
+      - {name: month, description: "Year-month, such as 2026-12."}
+      - {name: weekday, description: "Monday to Sunday."}
+      - {name: economy_phase, description: "recession, normal or boom (from 22 Dec 2026)."}
+      - {name: is_open_day, description: "True for the day still running."}
+
+  - name: game_executives
+    description: "One row = one executive in one role at one salary for a period. valid_to empty = still in that role."
+    columns:
+      - {name: executive_id, description: "The game's id.", tests: [not_null]}
+      - {name: executive_name, description: "Name."}
+      - name: role
+        description: "COO, CFO, CMO or CTO."
+        tests: [{accepted_values: {values: ['COO', 'CFO', 'CMO', 'CTO']}}]
+      - {name: daily_salary, description: "Salary per day."}
+      - {name: hired_at, description: "When they started in the role."}
+      - {name: valid_from, description: "First day this row was true."}
+      - {name: valid_to, description: "Last day this row was true; empty = still true."}
+
+  - name: game_executive_days
+    description: "One row = one executive on one collection day: skills and age, which grow with experience."
+    columns:
+      - {name: day, description: "Snapshot day.", tests: [not_null]}
+      - {name: executive_id, description: "Joins executives.executive_id.", tests: [not_null]}
+      - {name: age, description: "Age in game years."}
+      - {name: skill_coo, description: "Skill as COO."}
+      - {name: skill_cfo, description: "Skill as CFO."}
+      - {name: skill_cmo, description: "Skill as CMO."}
+      - {name: skill_cto, description: "Skill as CTO."}
+
+  - name: game_company_days
+    description: >
+      One row = your company on one game day: value and rank, the balance sheet, the accounting
+      totals and company settings. Salaries and interest are not stored here: sum them from
+      expenses and bond_payments.
+    columns:
+      - {name: day, description: "Game day.", tests: [unique, not_null]}
+      - {name: company_value, description: "Company value at the day's close."}
+      - {name: rank, description: "Leaderboard rank."}
+      - {name: cash, description: "Cash at the day's close."}
+      - {name: receivables, description: "Money owed to you."}
+      - {name: stock_value, description: "Stock after the game's write-down."}
+      - {name: stock_at_cost, description: "Stock at what it cost."}
+      - {name: buildings_value, description: "Value of your buildings."}
+      - {name: liabilities, description: "What you owe (bonds)."}
+      - {name: sales, description: "Accounting sales for the day (booked when signed, so not equal to payments received)."}
+      - {name: cost_of_goods, description: "Cost of the goods sold."}
+      - {name: net_profit, description: "Net profit for the day."}
+      - {name: construction_spend, description: "Spent on construction (not in the ledger)."}
+      - {name: stock_revaluation, description: "Gain or loss from re-valuing stock."}
+      - {name: company_id, description: "Your company; joins companies.company_id."}
+      - {name: level, description: "Company level (from 8 Dec)."}
+      - {name: level_name, description: "Level title, such as Sole trader (from 22 Dec)."}
+      - {name: xp, description: "Experience points (from 22 Dec)."}
+      - {name: xp_to_next_level, description: "Experience needed for the next level (from 22 Dec)."}
+      - {name: credit_rating, description: "Credit rating, such as AAA (from 22 Dec)."}
+      - {name: max_buildings, description: "How many buildings you may own (from 22 Dec)."}
+      - {name: admin_overhead_pct, description: "Administration overhead in %."}
+      - {name: sales_bonus_pct, description: "Sales speed bonus in %."}
+      - {name: production_bonus_pct, description: "Production speed bonus in %."}
+
+  - name: game_stock_days
+    description: One row = one product at one quality in your warehouse at the end of one collection day.
+    columns:
+      - {name: day, description: "Snapshot day.", tests: [not_null]}
+      - name: product_id
+        description: "Product held."
+        tests: [{relationships: {to: ref('game_products'), field: product_id}}]
+      - {name: quality, description: "Quality."}
+      - {name: quantity, description: "Units held."}
+      - {name: cost_labour, description: "Part of the cost that was labour."}
+      - {name: cost_management, description: "Part that was management."}
+      - {name: cost_bought_in, description: "Part bought from others."}
+      - {name: cost_materials, description: "Part that was input materials."}
+      - {name: total_cost, description: "Total cost of the stock."}
+
+  - name: game_buildings
+    description: One row = one of your buildings on one collection day (from 22 Dec 2026).
+    columns:
+      - {name: day, description: "Snapshot day."}
+      - {name: building_id, description: "The game's id for this one building."}
+      - {name: building_type_id, description: "Kind of building."}
+      - {name: level, description: "Level that day."}
+      - {name: is_busy, description: "Working at collection time."}
+      - {name: busy_until, description: "When the current job ends."}
+      - {name: building_code, description: "The game's building code as text."}
+      - {name: building_category, description: "Production, store, research and so on."}
+      - {name: busy_with, description: "What the building is doing."}
+      - {name: selling_product_id, description: "Product a store is selling; joins products.product_id."}
+      - {name: selling_quantity, description: "Units on sale."}
+      - {name: selling_price, description: "Price on sale."}
+
+  # ---------------- reporting: dashboard-ready answers ----------------
   - name: daily_kpis
     description: One row per day with the headline numbers used across the dashboards.
     columns:

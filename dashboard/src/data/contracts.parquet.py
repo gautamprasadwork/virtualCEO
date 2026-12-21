@@ -3,5 +3,10 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "..", "loaders"
 from export import emit
 
 emit("""
-select c.*, r.resource_name, r.sector from core.contract_trades c left join core.products r using (resource_id)
+select t.transaction_id, t.time as ts, t.day as report_day, t.direction as side,
+       t.partner_id, t.partner_name, t.product_id as resource_id, t.product_name as resource_name, p.sector,
+       t.quality, t.quantity, t.unit_price, t.amount as contract_value, t.profit as game_profit,
+       t.profit / nullif(t.cost, 0) as margin_on_cost
+from game.transactions t left join game.products p using (product_id)
+where t.channel = 'contract'
 """)

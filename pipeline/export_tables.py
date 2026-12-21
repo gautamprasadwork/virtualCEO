@@ -13,7 +13,24 @@ import os
 
 import duckdb
 
-SCHEMAS = ["clean", "core", "reporting", "lookup"]   # raw keeps whole file text; use the .duckdb download for it
+SCHEMAS = ["game", "reporting", "clean", "lookup"]   # game first: the public model. raw keeps whole file text; use the .duckdb download for it
+ADVANCED = {"clean", "lookup"}
+# Reading order for the public model (reference -> events -> state); anything else follows alphabetically.
+ORDER = ["companies", "products", "building_types", "calendar", "transactions", "production_runs", "expenses",
+         "bonds", "bond_payments", "building_upgrades", "money_movements", "company_days", "stock_days",
+         "executives", "executive_days", "buildings"]
+# Columns that mean the same everywhere get the same description when a table does not set its own.
+COMMON = {
+    "transaction_id": "The game's ledger id.", "time": "When it happened (exact timestamp).",
+    "day": "Game day (a day closes about 02:10 Warsaw time).", "partner_id": "Company on the other side; joins companies.company_id.",
+    "partner_name": "Name of the company on the other side.", "holder_id": "Bond holder; joins companies.company_id.",
+    "holder_name": "Name of the bond holder.", "product_id": "Product; joins products.product_id.",
+    "product_name": "Product name.", "quality": "Quality level.", "quantity": "Units.", "unit_price": "Price per unit.",
+    "amount": "Money, always positive (see direction).", "direction": "buy/sell for trades, in/out otherwise.",
+    "interest_rate_pct_per_day": "Bond interest in % per day.", "building_name": "Building name as shown in the game.",
+    "building_type_id": "Kind of building; joins building_types.building_type_id.", "description": "The game's own text.",
+    "executive_id": "Executive; joins executives.executive_id.", "executive_name": "Executive's name.", "role": "Role.",
+}
 
 
 def descriptions(manifest_path):
@@ -45,6 +62,8 @@ def main():
         where table_schema in ({", ".join(f"'{s}'" for s in SCHEMAS)})
         order by array_position([{", ".join(f"'{s}'" for s in SCHEMAS)}], table_schema), table_name
     """).fetchall()
+    rank = {t: i for i, t in enumerate(ORDER)}
+    tables.sort(key=lambda st: (SCHEMAS.index(st[0]), rank.get(st[1], 99) if st[0] == "game" else 0, st[1]))
     manifest = []
     for schema, table in tables:
         full = f"{schema}.{table}"
@@ -54,8 +73,11 @@ def main():
                            where table_schema = '{schema}' and table_name = '{table}' order by ordinal_position""").fetchall()
         rows = con.sql(f'select count(*) from "{schema}"."{table}"').fetchall()[0][0]
         tdesc, cdesc = docs.get(full, ("", {}))
+        sample = con.sql(f'select * from "{schema}"."{table}" limit 3').fetchall()
         manifest.append({"schema": schema, "table": table, "file": file, "rows": rows, "description": tdesc,
-                         "columns": [{"name": c, "type": t, "description": cdesc.get(c, "")} for c, t in cols]})
+                         "advanced": schema in ADVANCED,
+                         "columns": [{"name": c, "type": t, "description": cdesc.get(c) or (COMMON.get(c, "") if schema == "game" else "")} for c, t in cols],
+                         "sample": [[None if v is None else (v if isinstance(v, (int, float, bool)) else str(v)) for v in r] for r in sample]})
     json.dump({"tables": manifest}, open(os.path.join(a.out, "tables.json"), "w"), indent=1)
     print(f"exported {len(manifest)} tables to {a.out}")
 

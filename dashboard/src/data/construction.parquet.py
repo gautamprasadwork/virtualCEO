@@ -3,6 +3,6 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "..", "loaders"
 from export import emit
 
 emit("""
-select transaction_id, ts, report_day, building_name, building_level, -cost as cost, description
-from core.construction_jobs
+select transaction_id, time as ts, day as report_day, building_name, level as building_level, description
+from game.building_upgrades
 """)

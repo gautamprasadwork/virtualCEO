@@ -14,7 +14,7 @@ flowchart LR
     B -->|push triggers| C[GitHub Actions]
     C --> D[raw<br/>load_raw.py → DuckDB<br/>files stored verbatim]
     D --> E[clean<br/>dbt: typed, de-duplicated,<br/>partner & game-day parsing]
-    E --> F[core<br/>dbt: star schema<br/>reference · events · daily snapshots]
+    E --> F[game<br/>dbt: the public model<br/>one row = one thing]
     F --> G[reporting<br/>KPIs, partners, trade matching,<br/>reconciliation]
     G --> H{dbt test}
     H -->|pass| I[Observable Framework<br/>static site → GitHub Pages]
@@ -28,14 +28,15 @@ flowchart LR
 | `raw` | Python + DuckDB | Full refresh from all raw folders (idempotent); every file also kept as text with its SHA-256 (`raw.file_log`) |
 | `clean` | dbt (views) | Typing, de-duplication (the ledger arrives with overlapping rows), parsing partner/product/side from free text and JSON, assigning each transaction to its **report day** with an as-of join |
 | `lookup` | dbt seeds | Products with sector, transaction types |
-| `core` | dbt | Star schema: 5 reference tables, 7 business-event tables, 8 daily snapshot tables |
-| `reporting` | dbt | Daily KPIs, partner summary, supplier prices, retail by quality, buy→sell trade matching (FIFO), reconciliation |
+| `game` | dbt | The public model: 16 readable tables. Every ledger line is stored once in `money_movements`; six event tables are views over it |
+| `reporting` | dbt | Built on `game`: daily KPIs, partner summary, supplier prices, retail by quality, buy→sell trade matching (FIFO), reconciliation |
 | Quality | dbt tests | Uniqueness, not-null, referential integrity, accepted values, plus 3 business checks (below) |
 | Serve | Observable Framework (DuckDB-WASM in the browser), GitHub Pages | Static, always-on site with date-range filters; no server to sleep or pay for |
 
 ## Data quality: the numbers tie out
 
-- **Ledger ↔ cash-flow statement.** For every closed game day, ledger totals per category must equal the game's own cash-flow lines (retail, customers, suppliers, exchange, executives, interest) to the dollar.
+- **Ledger ↔ cash-flow statement.** For every closed game day, ledger totals per category must equal the game's own cash-flow lines (retail, customers, suppliers, exchange, executives, interest) to the dollar, and salaries and interest must equal the income statement.
+- **Every ledger line counted once.** Each line lands in exactly one of the six event tables, and every amount is stored positive with a direction.
 - **Balance sheet ↔ company value.** Assets minus liabilities must equal the reported company value.
 - **No unknown items.** Every traded item must map to the resource dimension, so a game update can't silently drop rows.
 - **Lot matching cross-check.** FIFO-matched lot margins agree with the profit the game itself books on each sale.
@@ -44,37 +45,37 @@ If any test fails, the site is not republished.
 
 ## Data model
 
-Five layers, each a schema in one DuckDB file. Table names are plain English; whether a
-table is a reference (dimension), an event (fact) or a daily snapshot is stated in the docs.
+Four layers, each a schema in one DuckDB file. Visitors only need **`game`**: one row = one thing,
+every column described, ids join by the same name.
 
 ```
-raw        ledger_entries · income_statement · balance_sheet · cash_flow_statement · inventory ·
-           company_history · company_profile · executives · buildings · file_log
-clean      the same tables, typed and de-duplicated (+ report_days)
-lookup     products · transaction_types
+raw        files exactly as collected (+ file_log with SHA-256)
+clean      the same tables, typed and de-duplicated
 
-core       reference:  calendar · products · trading_partners · transaction_types · executives
-           events:     all_transactions ─┬─ retail_sales      (store payouts: units, cost, gross profit)
-                                         ├─ contract_trades   (B2B buy/sell, partner, price, profit)
-                                         ├─ exchange_trades   (public market)
-                                         ├─ production_runs · construction_jobs
-                                         └─ finance_transactions (bonds, interest, salaries, fees)
-           daily:      daily_company_value · daily_company_profile (level, XP, economy) ·
-                       daily_income_statement · daily_balance_sheet · daily_cash_flow ·
-                       daily_inventory · daily_executives · daily_buildings
+game       reference:  companies · products · building_types · calendar
+           events:     money_movements (every ledger line, stored once)
+                         ├─ transactions       (store, contract and exchange buys/sells; cost and profit)
+                         ├─ production_runs    ├─ expenses       ├─ building_upgrades
+                         └─ bonds · bond_payments
+           state:      company_days · stock_days · executives (role periods) · executive_days · buildings
 
 reporting  daily_kpis · retail_by_quality · partner_summary · supplier_prices ·
            trade_matches (FIFO buy→sell) · reconciliation_checks
+lookup     product and transaction-type lists kept in the repo (dbt seeds)
 ```
+
+Design rules: each fact is stored once (cost, profit and names are calculated in views); money is
+positive with a `direction`; partner ids are a hash of the name, so they never change; exact decimals.
 
 Example query:
 
 ```sql
--- best-selling qualities in the stores between two dates
-select r.quality, round(sum(r.units)) units, round(sum(r.gross_profit)) gross_profit
-from core.retail_sales r
-where r.report_day between date '2026-12-10' and date '2026-12-12'
-group by 1 order by gross_profit desc;
+-- which product and quality earned the most in my stores between two dates
+select product_name, quality, round(sum(quantity)) as units, round(sum(profit)) as profit
+from game.transactions
+where channel = 'store' and day between date '2026-12-10' and date '2026-12-12'
+group by product_name, quality
+order by profit desc;
 ```
 
 Full column-level docs and lineage graph: [`/dbt-docs`](https://gautamprasadwork.github.io/virtualCEO/dbt-docs/index.html).
@@ -115,7 +116,7 @@ make preview                      # build the site + SQL tables, open http://loc
 collector/   userscript that exports the game data and commits it
 data/raw/    one folder per collection day (never edited)
 pipeline/    raw loader (load_raw.py) and table export for the SQL page (export_tables.py)
-transform/   dbt project: clean, core, reporting, lookup seeds, tests
+transform/   dbt project: clean, game, reporting, lookup seeds, tests
 dashboard/   Observable Framework site + data loaders
 .github/     daily pipeline + Pages deployment
 ```

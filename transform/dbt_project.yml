@@ -20,15 +20,16 @@ seeds:
 #   raw       - files as collected (loaded by pipeline/load_raw.py, not dbt)
 #   clean     - typed and de-duplicated views over raw
 #   lookup    - small reference lists kept in the repo (seeds)
-#   core      - the business model: reference tables, business events, daily snapshots
-#   reporting - dashboard-ready tables
+#   game      - the public data model: 15 readable tables, one row = one thing
+#               (money_movements stores every ledger line once; six event tables are views over it)
+#   reporting - dashboard-ready answers built on game
 models:
   virtualceo:
     clean:
       +schema: clean
       +materialized: view
-    core:
-      +schema: core
+    game:
+      +schema: game
       +materialized: table
     reporting:
       +schema: reporting

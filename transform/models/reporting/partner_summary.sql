@@ -1,19 +1,19 @@
--- One row per partner: who you trade with, how much, and what it earned you.
-with c as (select * from {{ ref('contract_trades') }}),
-agg as (
-    select partner_key,
+-- Grain: one partner you traded with by contract: how much, and what it earned you.
+with agg as (
+    select partner_id,
         count(*) as contracts,
-        sum(contract_value) filter (where side='buy')  as bought_from,
-        sum(contract_value) filter (where side='sell') as sold_to,
-        sum(game_profit)                               as profit_from_sales,
-        min(ts) as first_trade, max(ts) as last_trade,
-        count(distinct report_day) as active_days,
-        count(distinct resource_id) as distinct_items
-    from c group by 1
+        sum(amount) filter (where direction = 'buy')  as bought_from,
+        sum(amount) filter (where direction = 'sell') as sold_to,
+        sum(profit)                                   as profit_from_sales,
+        min(time) as first_trade, max(time) as last_trade,
+        count(distinct day) as active_days,
+        count(distinct product_id) as distinct_items
+    from {{ ref('game_transactions') }} where channel = 'contract'
+    group by 1
 )
-select p.partner_name, p.partner_role, a.*,
-    coalesce(a.sold_to,0) + coalesce(a.bought_from,0) as total_volume,
-    (coalesce(a.sold_to,0) + coalesce(a.bought_from,0))
-        / sum(coalesce(a.sold_to,0) + coalesce(a.bought_from,0)) over () as volume_share,
+select c.company_name as partner_name, c.role as partner_role, a.*,
+    coalesce(a.sold_to, 0) + coalesce(a.bought_from, 0) as total_volume,
+    (coalesce(a.sold_to, 0) + coalesce(a.bought_from, 0))
+        / sum(coalesce(a.sold_to, 0) + coalesce(a.bought_from, 0)) over () as volume_share,
     a.profit_from_sales / nullif(a.sold_to - a.profit_from_sales, 0) as margin_on_cost
-from agg a join {{ ref('trading_partners') }} p using (partner_key)
+from agg a join {{ ref('game_companies') }} c on c.company_id = a.partner_id

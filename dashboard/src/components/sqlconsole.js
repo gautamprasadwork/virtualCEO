@@ -31,6 +31,20 @@ export async function openDatabase(DuckDBClient, manifest, onProgress = () => {}
   return db;
 }
 
+/** Arrow decimal value (BigInt, number or Uint32 words) → JS number. */
+function decimalToNumber(raw, scale) {
+  let big;
+  if (typeof raw === "bigint") big = raw;
+  else if (typeof raw === "number") return raw / 10 ** scale;
+  else if (raw && raw.length >= 2) {           // little-endian 32-bit words, two's complement
+    big = 0n;
+    for (let k = raw.length - 1; k >= 0; k--) big = (big << 32n) | BigInt(raw[k] >>> 0);
+    if (raw[raw.length - 1] & 0x80000000) big -= 1n << BigInt(32 * raw.length);
+  } else big = BigInt(String(raw));
+  const d = 10n ** BigInt(scale);
+  return Number(big / d) + Number(big % d) / Number(d);
+}
+
 /** Arrow result → plain rows (BigInt → Number, dates → ISO text). */
 export function toRows(table) {
   const out = table.toArray().map((r) => {
@@ -42,6 +56,18 @@ export function toRows(table) {
     }
     return o;
   });
+  // DECIMAL columns arrive as scaled integers (90302.00 -> 9030200): divide by 10^scale.
+  for (const f of table.schema.fields) {
+    const scale = f.type?.scale;
+    if (/^Decimal/i.test(String(f.type)) && scale) {
+      const div = 10 ** scale;
+      for (let i = 0; i < out.length; i++) {
+        const raw = table.getChildAt(table.schema.fields.indexOf(f))?.get(i);
+        if (raw == null) { out[i][f.name] = null; continue; }
+        out[i][f.name] = decimalToNumber(raw, scale);
+      }
+    }
+  }
   // Dates and timestamps arrive as epoch numbers: show them as text (timestamps in UTC).
   for (const f of table.schema.fields) {
     const t = String(f.type);
@@ -95,18 +121,25 @@ export function resultView({rows, columns, ms}) {
   </div>`;
 }
 
-/** Table list with column names, types and descriptions. Clicking a table name loads a preview query. */
+/** Table list: one card per table with what one row is, every column, and 3 sample rows.
+ *  Clicking a table name loads a preview query. Engine-room schemas sit under "Advanced". */
 export function schemaBrowser(manifest, ed) {
   const bySchema = new Map();
   for (const t of manifest.tables) (bySchema.get(t.schema) ?? bySchema.set(t.schema, []).get(t.schema)).push(t);
-  return html`<div class="schema-browser">${[...bySchema].map(([schema, tables]) => html`
-    <h3>${schema} <small>${tables.length} tables</small></h3>
-    ${tables.map((t) => {
-      const name = `${t.schema}.${t.table}`;
-      const link = html`<a href="#" title="Preview this table">${name}</a>`;
-      link.onclick = (e) => { e.preventDefault(); ed.setQuery(`select *\nfrom ${name}\nlimit 100;`); };
-      return html`<details><summary>${link} <small>${t.rows.toLocaleString()} rows</small>${t.description ? html`<span class="desc"> — ${t.description}</span>` : ""}</summary>
-        <table class="cols"><tbody>${t.columns.map((c) => html`<tr><td><code>${c.name}</code></td><td class="type">${c.type.toLowerCase()}</td><td>${c.description}</td></tr>`)}</tbody></table>
-      </details>`;
-    })}`)}</div>`;
+  const card = (t) => {
+    const name = `${t.schema}.${t.table}`;
+    const link = html`<a href="#" title="Preview this table">${name}</a>`;
+    link.onclick = (e) => { e.preventDefault(); ed.setQuery(`select *\nfrom ${name}\nlimit 100;`); };
+    const desc = new Map(t.columns.map((c) => [c.name, c.description]));
+    return html`<details><summary>${link} <small>${t.rows.toLocaleString()} rows</small>${t.description ? html`<span class="desc"> — ${t.description}</span>` : ""}</summary>
+      <table class="cols"><tbody>${t.columns.map((c) => html`<tr><td><code>${c.name}</code></td><td class="type">${c.type.toLowerCase()}</td><td>${desc.get(c.name) ?? ""}</td></tr>`)}</tbody></table>
+      ${t.sample?.length ? html`<div class="sample"><b>Sample rows</b><div class="sample-scroll"><table><thead><tr>${t.columns.map((c) => html`<th>${c.name}</th>`)}</tr></thead>
+        <tbody>${t.sample.map((r) => html`<tr>${r.map((v) => html`<td>${v == null ? "" : String(v).slice(0, 40)}</td>`)}</tr>`)}</tbody></table></div></div>` : ""}
+    </details>`;
+  };
+  const section = ([schema, tables]) => html`<h3>${schema} <small>${tables.length} tables</small></h3>${tables.map(card)}`;
+  const main = [...bySchema].filter(([, ts]) => !ts[0].advanced);
+  const adv = [...bySchema].filter(([, ts]) => ts[0].advanced);
+  return html`<div class="schema-browser">${main.map(section)}
+    ${adv.length ? html`<details class="advanced"><summary><b>Advanced:</b> the engine-room layers (${adv.map(([s]) => s).join(", ")})</summary>${adv.map(section)}</details>` : ""}</div>`;
 }

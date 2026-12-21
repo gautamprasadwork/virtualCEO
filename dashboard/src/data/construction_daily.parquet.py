@@ -4,5 +4,5 @@ from export import emit
 
 emit("""
 -- construction spend per day comes from the income statement (the ledger only logs the finished job)
-select report_day, -construction as cost from core.daily_income_statement where construction <> 0
+select day as report_day, construction_spend as cost from game.company_days where construction_spend <> 0
 """)

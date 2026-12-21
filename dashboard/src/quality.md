@@ -44,7 +44,7 @@ Sim Companies (your logged-in browser)
        └─ one git commit → data/raw/<date>/  (CSV + JSON, never edited)
             └─ GitHub Actions
                  ├─ load_raw.py  → DuckDB raw layer (verbatim, incl. full file text)
-                 ├─ dbt  → clean (typed, de-duplicated) → core (star schema) → reporting (KPIs)
+                 ├─ dbt  → clean (typed, de-duplicated) → game (one row = one thing) → reporting (KPIs)
                  ├─ dbt test  → reconciliation & integrity checks (publish blocked on failure)
                  └─ Observable Framework → static site on GitHub Pages
 ```
