@@ -91,14 +91,14 @@ Every page works for any product (trees today, rockets or BFRs tomorrow): produc
 | Trading | Which products and deals make money? What does each purchase earn, and how long is stock held? Contracts and exchange trades |
 | Partners | Who do I depend on (Pareto, top-3 share)? Who is supplier and customer at once? Who sold to me cheapest? |
 | Stores | Store sales for any product: profit per unit and margin by product and quality, day by day |
-| Production & buildings | What my buildings made and what it cost; construction spend and finished upgrades by building type |
-| Capital & costs | Cash vs. receivables vs. stock, write-downs, overheads, executive team |
+| Production & buildings | What my buildings made and what it cost; construction spend and finished upgrades by building type; the full product catalogue with recipes |
+| Capital & costs | Cash vs. receivables vs. stock, write-downs, overheads, executive team, bonds and interest, other money in and out by type |
 | Data & SQL | Run your own SQL on every table, in the browser (DuckDB-WASM); 12 example queries; table and column docs |
 | Data quality | Test results, reconciliation table, data freshness |
 
 On every page:
 
-- **One filter bar** (dates, product, quality, partner, where they apply). The choice carries over between pages and is kept in the address bar, so a filtered view can be shared as a link.
+- **One filter bar** with quick buttons (Last 7 days, Last 30 days, All, one per month), dates, product, quality and partner where they apply, and **Group by Day / Week / Month** for every time chart. The choice carries over between pages and is kept in the address bar, so a filtered view can be shared as a link.
 - **Click to drill down**: click any bar or dot to list the transactions behind it.
 - **Download CSV** on every table, including drill-downs and SQL results (all rows, unformatted).
 

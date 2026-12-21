@@ -4,11 +4,12 @@ title: Production & buildings
 
 ```js
 import {rows, usd, usdShort, num, day, dateAxis, moneyAxis, MONEY_MARGIN, productBars, productCell, shortDate, dataTable, pickable, drillHeader} from "./components/util.js";
-import {filterBar, applyFilters, filterLabel} from "./components/filters.js";
+import {filterBar, applyFilters, filterLabel, byGrain, perGrain, grainTip} from "./components/filters.js";
 const prodAll = rows(await FileAttachment("data/production.parquet").parquet());
 const buildAll = rows(await FileAttachment("data/construction.parquet").parquet());
 const buildCost = rows(await FileAttachment("data/construction_daily.parquet").parquet());
 const buildings = rows(await FileAttachment("data/buildings.parquet").parquet());
+const catalogue = rows(await FileAttachment("data/catalogue.parquet").parquet());
 ```
 
 ```js
@@ -35,8 +36,9 @@ const b = applyFilters(buildAll, {from: f.from, to: f.to});
 const bc = applyFilters(buildCost, {from: f.from, to: f.to});
 const byProduct = d3.rollups(p, (v) => ({label: v[0].resource_name, product: v[0].resource_name, sector: v[0].sector, kind: "production",
   value: d3.sum(v, (d) => d.cost), units: d3.sum(v, (d) => d.quantity ?? 0), runs: v.length}), (d) => d.resource_name).map(([, o]) => o);
-const prodDaily = d3.rollups(p, (v) => ({report_day: v[0].report_day, day: day(v[0].report_day), product: v[0].resource_name, kind: "production",
-  value: d3.sum(v, (d) => d.cost)}), (d) => d.report_day, (d) => d.resource_name).flatMap(([, g]) => g.map(([, o]) => o));
+const prodDaily = byGrain(p, f.grain, "cost", (d) => d.resource_name, (d) => ({product: d.resource_name, kind: "production"}))
+  .map((o) => ({...o, value: o.v}));
+const bcG = byGrain(bc, f.grain, "cost");
 const byBuilding = d3.rollups(b, (v) => ({label: v[0].building_name, building: v[0].building_name, kind: "construction",
   jobs: v.length}), (d) => d.building_name).map(([, o]) => o).sort((a, b) => b.jobs - a.jobs);
 const latest = d3.max(buildings, (d) => d.snapshot_date);
@@ -53,17 +55,17 @@ const nowBuildings = buildings.filter((d) => d.snapshot_date === latest);
 <div class="grid grid-cols-2">
   <div class="card">${resize((width) => pickable(productBars(byProduct, {width, title: "Production spend by product"}), setPick))}</div>
   <div class="card">${resize((width) => pickable(Plot.plot({
-    title: "Production spend per day", subtitle: filterLabel(f), width, height: 280, marginLeft: MONEY_MARGIN,
+    title: `Production spend ${perGrain(f.grain)}`, subtitle: filterLabel(f), width, height: 280, marginLeft: MONEY_MARGIN,
     x: dateAxis(width), y: moneyAxis(), color: {legend: true, type: "ordinal", scheme: "tableau10"},
-    marks: [Plot.rectY(prodDaily, {x: "day", interval: "day", y: "value", fill: "product", inset: 1, tip: true}), Plot.ruleY([0])]
+    marks: [Plot.rectY(prodDaily, {x: "day", interval: f.grain, y: "value", fill: "product", inset: 1, tip: true, title: (d) => grainTip(d, d.product, usd(d.v))}), Plot.ruleY([0])]
   }), setPick))}</div>
 </div>
 
 <div class="grid grid-cols-2">
   <div class="card">${resize((width) => Plot.plot({
-    title: "Construction spend per day", subtitle: "from the income statement", width, height: 280, marginLeft: MONEY_MARGIN,
+    title: `Construction spend ${perGrain(f.grain)}`, subtitle: "from the income statement", width, height: 280, marginLeft: MONEY_MARGIN,
     x: dateAxis(width), y: moneyAxis(),
-    marks: [Plot.rectY(bc, {x: (d) => day(d.report_day), interval: "day", y: "cost", fill: "#c05621", inset: 1, tip: true}), Plot.ruleY([0])]
+    marks: [Plot.rectY(bcG, {x: "day", interval: f.grain, y: "v", fill: "#c05621", inset: 1, tip: true, title: (d) => grainTip(d, "Construction", usd(d.v))}), Plot.ruleY([0])]
   }))}</div>
   <div class="card">${resize((width) => pickable(Plot.plot({
     title: "Jobs finished by building type", subtitle: "click a bar for the jobs", width, height: Math.max(120, 40 + byBuilding.length * 22), marginLeft: 140,
@@ -76,7 +78,7 @@ const nowBuildings = buildings.filter((d) => d.snapshot_date === latest);
 ```js
 const drill = pick == null ? [] :
   pick.kind === "construction" ? b.filter((d) => d.building_name === pick.building) :
-  p.filter((d) => d.resource_name === pick.product && (!pick.report_day || d.report_day === pick.report_day));
+  p.filter((d) => d.resource_name === pick.product && (!pick.report_day || (d.report_day >= pick.report_day && d.report_day <= (pick.report_day_to ?? pick.report_day))));
 const isBuild = pick?.kind === "construction";
 display(pick == null
   ? html`<p class="hint">Nothing selected. Click a bar above to list the runs or jobs here.</p>`
@@ -109,4 +111,20 @@ nowBuildings.length
       header: {building_name: "Building", building_category: "Type", level: "Level", is_busy: "Busy", busy_with: "Working on", busy_until: "Until", selling_product: "Selling", selling_units: "Units", selling_price: "Price"},
       format: {busy_until: shortDate, selling_price: usd, selling_units: num}, sort: "level", reverse: true})
   : html`<p class="hint">No building list yet. Collector v0.3.0 saves it each day once you have opened your company page in the game.</p>`
+```
+
+## Product catalogue
+
+Every product in the game: what it needs per unit (its recipe), which building makes it and which store sells it. Search by name, input or building.
+
+```js
+const catSearch = view(Inputs.search(catalogue, {placeholder: "Search products, inputs, buildings…"}));
+```
+
+```js
+dataTable(catSearch, {filename: "product-catalogue",
+  columns: ["product_name", "sector", "recipe", "made_in", "sold_in", "units_per_hour_level1", "transport_per_unit", "is_exchange_tradable", "season"],
+  header: {product_name: "Product", sector: "Sector", recipe: "Needs per unit", made_in: "Made in", sold_in: "Sold in", units_per_hour_level1: "Units / hour (level 1)", transport_per_unit: "Transport", is_exchange_tradable: "On exchange", season: "Season"},
+  format: {product_name: productCell, units_per_hour_level1: (v) => d3.format(",.4~f")(v)}, sort: "product_name", rows: 15, layout: "auto"
+})
 ```

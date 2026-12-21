@@ -4,12 +4,14 @@ title: Capital & costs
 
 ```js
 import {rows, usd, usdShort, pct0, num, day, dateAxis, moneyAxis, MONEY_MARGIN, productBars, productCell, shortDate, dataTable, pickable, drillHeader} from "./components/util.js";
-import {filterBar, applyFilters, iso} from "./components/filters.js";
+import {filterBar, applyFilters, iso, byGrain, lastByGrain, perGrain, grainTip} from "./components/filters.js";
 const kpiAll = rows(await FileAttachment("data/kpi_daily.parquet").parquet()).filter((d) => d.cash != null);
 const inv = rows(await FileAttachment("data/inventory.parquet").parquet());
 const ledger = rows(await FileAttachment("data/ledger_daily.parquet").parquet());
 const execs = rows(await FileAttachment("data/executives.parquet").parquet());
 const txAll = rows(await FileAttachment("data/transactions.parquet").parquet());
+const bondsAll = rows(await FileAttachment("data/bonds.parquet").parquet());
+const expAll = rows(await FileAttachment("data/expenses.parquet").parquet());
 ```
 
 ```js
@@ -47,12 +49,12 @@ const costs = applyFilters(ledger, {from: f.from, to: f.to}).filter((d) =>
 
 <div class="grid grid-cols-2">
   <div class="card">${resize((width) => Plot.plot({
-    title: "Cash vs. receivables vs. stock", width, height: 280, marginLeft: MONEY_MARGIN,
+    title: `Cash vs. receivables vs. stock (end of each ${f.grain})`, width, height: 280, marginLeft: MONEY_MARGIN,
     x: dateAxis(width), y: moneyAxis(), color: {legend: true, domain: ["Cash", "Receivables", "Stock at cost"], range: ["#2f855a", "#2b6cb0", "#c05621"]},
-    marks: [Plot.lineY(k.flatMap((d) => [
-      {day: day(d.report_day), kind: "Cash", v: d.cash},
-      {day: day(d.report_day), kind: "Receivables", v: d.accounts_receivable},
-      {day: day(d.report_day), kind: "Stock at cost", v: d.inventory_at_cost}]),
+    marks: [Plot.lineY(lastByGrain(k, f.grain).flatMap((d) => [
+      {day: d.day, kind: "Cash", v: d.cash},
+      {day: d.day, kind: "Receivables", v: d.accounts_receivable},
+      {day: d.day, kind: "Stock at cost", v: d.inventory_at_cost}]),
       {x: "day", y: "v", stroke: "kind", marker: true, tip: true})]
   }))}</div>
   <div class="card">${resize((width) => productBars(
@@ -63,9 +65,9 @@ const costs = applyFilters(ledger, {from: f.from, to: f.to}).filter((d) =>
 
 <div class="grid grid-cols-2">
   <div class="card">${resize((width) => pickable(Plot.plot({
-    title: "Overhead costs per day", subtitle: "click a bar for the payments", width, height: 260, marginLeft: MONEY_MARGIN,
+    title: `Overhead costs ${perGrain(f.grain)}`, subtitle: "click a bar for the payments", width, height: 260, marginLeft: MONEY_MARGIN,
     x: dateAxis(width), y: moneyAxis(), color: {legend: true, scheme: "set2"},
-    marks: [Plot.rectY(costs, {x: (d) => day(d.report_day), interval: "day", y: (d) => -d.amount, fill: "category", inset: 1, tip: true}), Plot.ruleY([0])]
+    marks: [Plot.rectY(byGrain(costs, f.grain, (d) => -d.amount, (d) => d.category, (d) => ({category: d.category})), {x: "day", interval: f.grain, y: "v", fill: "category", inset: 1, tip: true, title: (d) => grainTip(d, d.category, usd(d.v))}), Plot.ruleY([0])]
   }), setPick))}</div>
   <div class="card">
 
@@ -81,7 +83,7 @@ ${dataTable(execs.filter((d) => d.snapshot_date === d3.max(execs, (e) => e.snaps
 </div>
 
 ```js
-const drill = pick == null ? [] : txAll.filter((d) => d.report_day === pick.report_day && d.category === pick.category);
+const drill = pick == null ? [] : txAll.filter((d) => d.report_day >= pick.report_day && d.report_day <= (pick.report_day_to ?? pick.report_day) && d.category === pick.category);
 display(pick == null
   ? html`<p class="hint">Nothing selected. Click a bar in "Overhead costs per day" to list the payments here.</p>`
   : html`<div class="card">${drillHeader(`${pick.category} · ${pick.report_day} · ${num(drill.length)} payments · ${usd(d3.sum(drill, (d) => d.amount))}`, () => setPick(null))}
@@ -100,4 +102,40 @@ dataTable(invLast, {filename: "stock-on-hand",
   format: {resource_name: productCell, quantity: num, unit_cost: usd, cost_value: usd},
   sort: "cost_value", reverse: true
 })
+```
+
+## Bonds and interest
+
+Money borrowed by selling bonds, and the interest paid on it in the chosen dates (0.5% of the bond value per day).
+
+```js
+const paid = d3.rollup(applyFilters(bondsAll.filter((d) => d.kind === "interest"), {from: f.from, to: f.to}), (v) => ({paid: d3.sum(v, (d) => d.amount), payments: v.length}), (d) => d.holder_name);
+const bondTable = d3.rollups(bondsAll.filter((d) => d.kind === "sale"), (v) => ({holder_name: v[0].holder_name, first_sold: d3.min(v, (d) => d.report_day),
+  borrowed: d3.sum(v, (d) => d.amount), bonds: d3.sum(v, (d) => d.bonds_count)}), (d) => d.holder_name)
+  .map(([h, o]) => ({...o, interest_paid: paid.get(h)?.paid ?? 0, payments: paid.get(h)?.payments ?? 0}))
+  .map((o) => ({...o, interest_pct: o.interest_paid / o.borrowed}));
+```
+
+<div class="grid grid-cols-4">
+  <div class="card"><h2>Borrowed (all time)</h2><span class="big">${usdShort(d3.sum(bondTable, (d) => d.borrowed))}</span><br>${bondTable.length} bond holders</div>
+  <div class="card"><h2>Interest paid (range)</h2><span class="big">${usdShort(d3.sum(bondTable, (d) => d.interest_paid))}</span><br>${num(d3.sum(bondTable, (d) => d.payments))} payments</div>
+</div>
+
+```js
+dataTable(bondTable, {filename: "bonds",
+  columns: ["holder_name", "first_sold", "bonds", "borrowed", "interest_paid", "payments", "interest_pct"],
+  header: {holder_name: "Bond holder", first_sold: "Borrowed on", bonds: "Bonds", borrowed: "Borrowed", interest_paid: "Interest paid", payments: "Payments", interest_pct: "Interest as % of loan"},
+  format: {first_sold: shortDate, borrowed: usd, interest_paid: usd, interest_pct: pct0}, sort: "borrowed", reverse: true
+})
+```
+
+## Other money in and out, by type
+
+Salaries, fees, accounting overhead, game rewards and events in the chosen dates (trades, production and bonds are on their own pages).
+
+```js
+const expRange = applyFilters(expAll, {from: f.from, to: f.to});
+dataTable(d3.rollups(expRange, (v) => ({type: v[0].type, direction: v[0].direction, payments: v.length, amount: d3.sum(v, (d) => d.amount)}), (d) => d.type + d.direction).map(([, o]) => o),
+  {filename: "expenses-by-type", columns: ["type", "direction", "payments", "amount"],
+   header: {type: "Type", direction: "In / out", payments: "Payments", amount: "Amount"}, format: {amount: usd}, sort: "amount", reverse: true})
 ```

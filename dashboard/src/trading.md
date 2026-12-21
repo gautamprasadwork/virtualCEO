@@ -4,7 +4,7 @@ title: Trading
 
 ```js
 import {rows, usd, usdShort, pct0, num, day, dateAxis, moneyAxis, MONEY_MARGIN, productCell, productBars, shortDate, dataTable, pickable, drillHeader} from "./components/util.js";
-import {filterBar, applyFilters, filterLabel} from "./components/filters.js";
+import {filterBar, applyFilters, filterLabel, byGrain, perGrain, grainTip} from "./components/filters.js";
 import {SECTOR_COLOR} from "./components/icons.js";
 const allContracts = rows(await FileAttachment("data/contracts.parquet").parquet());
 const allLots = rows(await FileAttachment("data/trade_lots.parquet").parquet());
@@ -47,9 +47,8 @@ const lotByItem = d3.rollups(lots, (v) => ({
   label: v[0].resource_name, product: v[0].resource_name, sector: v[0].sector, lots: true,
   value: d3.sum(v, (d) => d.realised_profit)
 }), (d) => d.resource_name).map(([, o]) => o);
-const flow = d3.rollups(c, (v) => ({report_day: v[0].report_day, day: day(v[0].report_day), side: v[0].side,
-  value: d3.sum(v, (d) => d.contract_value) * (v[0].side === "buy" ? -1 : 1)}), (d) => d.report_day, (d) => d.side)
-  .flatMap(([, g]) => g.map(([, o]) => o));
+const flow = byGrain(c, f.grain, (d) => d.contract_value * (d.side === "buy" ? -1 : 1), (d) => d.side, (d) => ({side: d.side}))
+  .map((o) => ({...o, value: o.v}));
 ```
 
 
@@ -63,9 +62,9 @@ const flow = d3.rollups(c, (v) => ({report_day: v[0].report_day, day: day(v[0].r
 <div class="grid grid-cols-2">
   <div class="card">${resize((width) => pickable(productBars(byItem, {width, title: "Profit on sell contracts, by product & quality"}), setPick))}</div>
   <div class="card">${resize((width) => pickable(Plot.plot({
-    title: "Contracts per day: sold (up) and bought (down)", subtitle: filterLabel(f), width, height: 300, marginLeft: MONEY_MARGIN,
+    title: `Contracts ${perGrain(f.grain)}: sold (up) and bought (down)`, subtitle: filterLabel(f), width, height: 300, marginLeft: MONEY_MARGIN,
     x: dateAxis(width), y: moneyAxis(), color: {legend: true, domain: ["sell", "buy"], range: ["#2f855a", "#2b6cb0"]},
-    marks: [Plot.rectY(flow, {x: "day", interval: "day", y: "value", fill: "side", inset: 1, tip: true}), Plot.ruleY([0])]
+    marks: [Plot.rectY(flow, {x: "day", interval: f.grain, y: "value", fill: "side", inset: 1, tip: true, title: (d) => grainTip(d, d.side === "sell" ? "Sold" : "Bought", usd(Math.abs(d.v)))}), Plot.ruleY([0])]
   }), setPick))}</div>
 </div>
 
@@ -82,7 +81,7 @@ const flow = d3.rollups(c, (v) => ({report_day: v[0].report_day, day: day(v[0].r
 // What was clicked: a product bar, a day bar, or a single contract dot.
 const drill = pick == null ? [] :
   pick.transaction_id != null ? c.filter((d) => d.transaction_id === pick.transaction_id) :
-  pick.side ? c.filter((d) => d.report_day === pick.report_day && d.side === pick.side) :
+  pick.side ? c.filter((d) => d.report_day >= pick.report_day && d.report_day <= (pick.report_day_to ?? pick.report_day) && d.side === pick.side) :
   c.filter((d) => d.side === "sell" && d.resource_name === pick.product && d.quality === pick.quality);
 const title = pick == null ? "" :
   pick.transaction_id != null ? `Contract with ${pick.partner_name}` :

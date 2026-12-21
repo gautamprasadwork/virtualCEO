@@ -4,7 +4,7 @@ title: Overview
 
 ```js
 import {rows, usd, usdShort, pct, pct0, num, day, dateAxis, moneyAxis, MONEY_MARGIN, shortDate, dataTable, pickable, drillHeader, productCell} from "./components/util.js";
-import {filterBar, applyFilters, filterLabel} from "./components/filters.js";
+import {filterBar, applyFilters, filterLabel, byGrain, lastByGrain, perGrain, grainTip} from "./components/filters.js";
 const kpiAll = rows(await FileAttachment("data/kpi_daily.parquet").parquet()).filter((d) => d.company_rank != null || d.sales != null);
 const txAll = rows(await FileAttachment("data/transactions.parquet").parquet());
 const status = await FileAttachment("data/pipeline_status.json").json();
@@ -32,6 +32,8 @@ f, setPick(null); // a new filter clears the old selection
 const kpi = applyFilters(kpiAll, f);
 const tx = applyFilters(txAll, f);
 const last = kpi.at(-1) ?? {}, first = kpi[0] ?? {};
+const g = f.grain;
+const kpiG = lastByGrain(kpi, g);
 const sum = (k) => d3.sum(kpi, (d) => d[k]);
 ```
 
@@ -47,41 +49,39 @@ const sum = (k) => d3.sum(kpi, (d) => d[k]);
   <div class="card">${resize((width) => Plot.plot({
     title: "Rank (lower is better)", subtitle: filterLabel(f), width, height: 260, marginLeft: 56,
     x: dateAxis(width), y: {reverse: true, grid: true, label: null, tickFormat: (v) => d3.format(",")(v), ticks: 5},
-    marks: [Plot.lineY(kpi, {x: (d) => day(d.report_day), y: "company_rank", marker: true, tip: true, stroke: "#16424C"})]
+    marks: [Plot.lineY(kpiG, {x: "day", y: "company_rank", marker: true, tip: true, stroke: "#16424C"})]
   }))}</div>
   <div class="card">${resize((width) => Plot.plot({
     title: "Company value", subtitle: filterLabel(f), width, height: 260, marginLeft: MONEY_MARGIN,
     x: dateAxis(width), y: moneyAxis({zero: true}),
-    marks: [Plot.areaY(kpi, {x: (d) => day(d.report_day), y: "company_value", fill: "#16424C", fillOpacity: 0.08}),
-            Plot.lineY(kpi, {x: (d) => day(d.report_day), y: "company_value", marker: true, tip: true, stroke: "#16424C"})]
+    marks: [Plot.areaY(kpiG, {x: "day", y: "company_value", fill: "#16424C", fillOpacity: 0.08}),
+            Plot.lineY(kpiG, {x: "day", y: "company_value", marker: true, tip: true, stroke: "#16424C"})]
   }))}</div>
 </div>
 
 <div class="grid grid-cols-2">
   <div class="card">${resize((width) => pickable(Plot.plot({
-    title: "Net income vs. stock revaluation per day", subtitle: "click a bar for that day's transactions", width, height: 260, marginLeft: MONEY_MARGIN,
+    title: `Net income vs. stock revaluation ${perGrain(g)}`, subtitle: "click a bar for its transactions", width, height: 260, marginLeft: MONEY_MARGIN,
     x: dateAxis(width), y: moneyAxis(), color: {legend: true, domain: ["Net income", "Revaluation (OCI)"], range: ["#2f855a", "#c05621"]},
-    marks: [Plot.rectY(kpi.flatMap((d) => [
-              {report_day: d.report_day, day: day(d.report_day), kind: "Net income", v: d.net_income},
-              {report_day: d.report_day, day: day(d.report_day), kind: "Revaluation (OCI)", v: d.other_comprehensive_income}]).filter((d) => d.v != null),
-              {x: "day", interval: "day", y: "v", fill: "kind", inset: 1, tip: true}), Plot.ruleY([0])]
+    marks: [Plot.rectY([...byGrain(kpi, g, "net_income", () => "Net income", () => ({kind: "Net income"})),
+                        ...byGrain(kpi, g, "other_comprehensive_income", () => "OCI", () => ({kind: "Revaluation (OCI)"}))],
+              {x: "day", interval: g, y: "v", fill: "kind", inset: 1, tip: true, title: (d) => grainTip(d, d.kind, usd(d.v))}), Plot.ruleY([0])]
   }), setPick))}</div>
   <div class="card">${resize((width) => pickable(Plot.plot({
-    title: "Where the sales came from", subtitle: "click a bar for those sales", width, height: 260, marginLeft: MONEY_MARGIN,
+    title: `Where the sales came from, ${perGrain(g)}`, subtitle: "click a bar for those sales", width, height: 260, marginLeft: MONEY_MARGIN,
     x: dateAxis(width), y: moneyAxis(), color: {legend: true, domain: ["Contracts", "Stores"], range: ["#2b6cb0", "#2f855a"]},
-    marks: [Plot.rectY(kpi.flatMap((d) => [
-              {report_day: d.report_day, day: day(d.report_day), kind: "Contracts", category: "contract", v: d.contract_sales},
-              {report_day: d.report_day, day: day(d.report_day), kind: "Stores", category: "sales", v: d.retail_revenue}]).filter((d) => d.v != null),
-              {x: "day", interval: "day", y: "v", fill: "kind", inset: 1, tip: true}), Plot.ruleY([0])]
+    marks: [Plot.rectY([...byGrain(kpi, g, "contract_sales", () => "c", () => ({kind: "Contracts", category: "contract"})),
+                        ...byGrain(kpi, g, "retail_revenue", () => "s", () => ({kind: "Stores", category: "sales"}))],
+              {x: "day", interval: g, y: "v", fill: "kind", inset: 1, tip: true, title: (d) => grainTip(d, d.kind, usd(d.v))}), Plot.ruleY([0])]
   }), setPick))}</div>
 </div>
 
 ```js
-const drill = pick == null ? [] : tx.filter((d) => d.report_day === pick.report_day &&
+const drill = pick == null ? [] : tx.filter((d) => d.report_day >= pick.report_day && d.report_day <= (pick.report_day_to ?? pick.report_day) &&
   (!pick.category || (d.category === pick.category && (pick.category !== "contract" || d.side === "sell"))));
 display(pick == null
   ? html`<p class="hint">Nothing selected. Click a bar in the two charts above to list its transactions here.</p>`
-  : html`<div class="card">${drillHeader(`${pick.kind} · ${pick.report_day} · ${num(drill.length)} transactions · total ${usd(d3.sum(drill, (d) => d.amount))}`, () => setPick(null))}
+  : html`<div class="card">${drillHeader(`${pick.kind} · ${pick.report_day}${pick.report_day_to && pick.report_day_to !== pick.report_day ? " – " + pick.report_day_to : ""} · ${num(drill.length)} transactions · total ${usd(d3.sum(drill, (d) => d.amount))}`, () => setPick(null))}
     ${dataTable(drill, {filename: `transactions-${pick.report_day}`,
       columns: ["ts", "category", "side", "partner_name", "resource_name", "quality", "amount", "description"],
       header: {ts: "Time", category: "Type", side: "Side", partner_name: "Partner", resource_name: "Product", quality: "Q", amount: "Amount", description: "Description"},

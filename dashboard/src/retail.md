@@ -4,7 +4,7 @@ title: Stores
 
 ```js
 import {rows, usd, usdShort, pct0, num, day, dateAxis, moneyAxis, MONEY_MARGIN, productBars, productCell, shortDate, dataTable, pickable, drillHeader} from "./components/util.js";
-import {filterBar, applyFilters, filterLabel} from "./components/filters.js";
+import {filterBar, applyFilters, filterLabel, byGrain, perGrain, grainTip} from "./components/filters.js";
 const all = rows(await FileAttachment("data/retail_sales.parquet").parquet());
 ```
 
@@ -35,9 +35,8 @@ const byQ = d3.rollups(r, (v) => ({
   cogs: d3.sum(v, (d) => d.cogs), profit: d3.sum(v, (d) => d.gross_profit)
 }), key).map(([, o]) => ({...o, margin: o.profit / o.revenue, price: o.revenue / o.units,
   unit_cost: o.cogs / o.units, profit_per_unit: o.profit / o.units}));
-const daily = d3.rollups(r, (v) => ({report_day: v[0].report_day, day: day(v[0].report_day), label: key(v[0]),
-  product: v[0].resource_name, quality: v[0].quality, profit: d3.sum(v, (d) => d.gross_profit)}),
-  (d) => d.report_day, key).flatMap(([, g]) => g.map(([, o]) => o));
+const daily = byGrain(r, f.grain, "gross_profit", key, (d) => ({label: key(d), product: d.resource_name, quality: d.quality}))
+  .map((o) => ({...o, profit: o.v}));
 ```
 
 
@@ -52,18 +51,18 @@ const daily = d3.rollups(r, (v) => ({report_day: v[0].report_day, day: day(v[0].
   <div class="card">${resize((width) => pickable(productBars(byQ.map((d) => ({...d, value: d.profit_per_unit})),
     {width, title: "Gross profit per unit, by product & quality"}), setPick))}</div>
   <div class="card">${resize((width) => pickable(Plot.plot({
-    title: "Daily gross profit by product & quality", subtitle: filterLabel(f), width, height: 280, marginLeft: MONEY_MARGIN,
+    title: `Gross profit ${perGrain(f.grain)}, by product & quality`, subtitle: filterLabel(f), width, height: 280, marginLeft: MONEY_MARGIN,
     x: dateAxis(width), y: moneyAxis(), color: {legend: true, type: "ordinal", scheme: "tableau10"},
-    marks: [Plot.rectY(daily, {x: "day", interval: "day", y: "profit", fill: "label", inset: 1, tip: true}), Plot.ruleY([0])]
+    marks: [Plot.rectY(daily, {x: "day", interval: f.grain, y: "profit", fill: "label", inset: 1, tip: true, title: (d) => grainTip(d, d.label, usd(d.v))}), Plot.ruleY([0])]
   }), setPick))}</div>
 </div>
 
 ```js
 const drill = pick == null ? [] : r.filter((d) => d.resource_name === pick.product && d.quality === pick.quality &&
-  (!pick.report_day || d.report_day === pick.report_day));
+  (!pick.report_day || (d.report_day >= pick.report_day && d.report_day <= (pick.report_day_to ?? pick.report_day))));
 display(pick == null
   ? html`<p class="hint">Nothing selected. Click a bar above to list the individual store sales here.</p>`
-  : html`<div class="card">${drillHeader(`${pick.label}${pick.report_day ? " · " + pick.report_day : ""} · ${num(drill.length)} payouts · gross profit ${usd(d3.sum(drill, (d) => d.gross_profit))}`, () => setPick(null))}
+  : html`<div class="card">${drillHeader(`${pick.label}${pick.report_day ? " · " + pick.report_day + (pick.report_day_to && pick.report_day_to !== pick.report_day ? " – " + pick.report_day_to : "") : ""} · ${num(drill.length)} payouts · gross profit ${usd(d3.sum(drill, (d) => d.gross_profit))}`, () => setPick(null))}
     ${dataTable(drill, {filename: `store-sales-${pick.product}-Q${pick.quality}`,
       columns: ["ts", "building_name", "resource_name", "quality", "unit_price", "units", "revenue", "cogs", "gross_profit"],
       header: {ts: "Time", building_name: "Store", resource_name: "Product", quality: "Q", unit_price: "Price", units: "Units", revenue: "Revenue", cogs: "Cost of goods", gross_profit: "Gross profit"},
