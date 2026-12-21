@@ -1,3 +1,4 @@
+{{ config(materialized='view') }}
 -- Grain: one game day. The headline numbers for the dashboard.
 with trade as (
     select day,
@@ -22,7 +23,9 @@ with trade as (
     select day, sum(amount) as interest_paid from {{ ref('game_bond_payments') }} group by 1
 )
 select
-    c.day                                         as report_day,
+    c.day,
+    c.economy_phase,
+    c.realm_active_companies,
     d.rank                                        as company_rank,
     lag(d.rank) over w - d.rank                   as rank_gain,
     d.company_value,
@@ -34,6 +37,7 @@ select
     d.net_profit                                  as net_income,
     d.net_profit / nullif(d.sales, 0)             as net_margin,
     d.stock_revaluation                           as other_comprehensive_income,
+    d.construction_spend,
     d.net_profit + d.stock_revaluation            as total_comprehensive_income,
     d.cash, d.receivables                         as accounts_receivable,
     d.stock_at_cost                               as inventory_at_cost,

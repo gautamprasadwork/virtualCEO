@@ -17,9 +17,8 @@ SCHEMAS = ["game", "reporting", "clean", "lookup"]   # game first: the public mo
 ADVANCED = {"clean", "lookup"}
 # Reading order for the public model (reference -> events -> state); anything else follows alphabetically.
 ORDER = ["companies", "products", "product_inputs", "building_types", "calendar", "transactions", "production_runs", "expenses",
-         "bonds", "bond_payments", "building_upgrades", "money_movements", "company_days", "stock_days",
-         "executives", "executive_days", "buildings",
-         "market_days", "economy_phases", "realm_days", "building_counts"]
+         "bonds", "bond_payments", "building_upgrades", "money_movements", "company_days", "warehouse_days",
+         "executives", "executive_days", "buildings", "building_counts"]
 # Columns that mean the same everywhere get the same description when a table does not set its own.
 COMMON = {
     "transaction_id": "The game's ledger id.", "time": "When it happened (exact timestamp).",

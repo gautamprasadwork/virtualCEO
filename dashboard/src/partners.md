@@ -5,7 +5,8 @@ title: Partners
 ```js
 import {rows, usd, usdShort, pct0, num, productCell, MONEY_MARGIN, shortDate, dataTable, pickable, drillHeader} from "./components/util.js";
 import {filterBar, applyFilters} from "./components/filters.js";
-const allContracts = rows(await FileAttachment("data/contracts.parquet").parquet());
+const allContracts = contractsOf(rows(await FileAttachment("data/trades.parquet").parquet()));
+import {contractsOf} from "./components/trades.js";
 const prices = rows(await FileAttachment("data/supplier_prices.parquet").parquet());
 ```
 

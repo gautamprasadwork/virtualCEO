@@ -8,7 +8,9 @@ import {filterBar, applyFilters, filterLabel, byGrain, perGrain, grainTip} from 
 const prodAll = rows(await FileAttachment("data/production.parquet").parquet());
 const realmBuildings = rows(await FileAttachment("data/building_counts.parquet").parquet());
 const buildAll = rows(await FileAttachment("data/construction.parquet").parquet());
-const buildCost = rows(await FileAttachment("data/construction_daily.parquet").parquet());
+// construction spend per day comes from the income statement (the ledger only logs the finished job)
+const buildCost = rows(await FileAttachment("data/kpi_daily.parquet").parquet())
+  .filter((d) => d.construction_spend).map((d) => ({report_day: d.report_day, cost: d.construction_spend}));
 const buildings = rows(await FileAttachment("data/buildings.parquet").parquet());
 const catalogue = rows(await FileAttachment("data/catalogue.parquet").parquet());
 ```
@@ -50,7 +52,7 @@ const nowBuildings = buildings.filter((d) => d.snapshot_date === latest);
   <div class="card"><h2>Production spend</h2><span class="big">${usdShort(d3.sum(p, (d) => d.cost))}</span><br>${num(p.length)} production runs</div>
   <div class="card"><h2>Products made</h2><span class="big">${num(byProduct.length)}</span><br>${byProduct.sort((a, b) => b.value - a.value).map((d) => d.product).slice(0, 4).join(", ")}</div>
   <div class="card"><h2>Construction spend</h2><span class="big">${usdShort(d3.sum(bc, (d) => d.cost))}</span><br>${num(b.length)} jobs finished</div>
-  <div class="card"><h2>Buildings (latest)</h2><span class="big">${nowBuildings.length ? num(nowBuildings.length) : "–"}</span><br>${nowBuildings.length ? `${nowBuildings.filter((d) => d.is_busy).length} busy now` : "collector v0.3.0 adds this"}</div>
+  <div class="card"><h2>Buildings (latest)</h2><span class="big">${nowBuildings.length ? num(nowBuildings.length) : "–"}</span><br>${nowBuildings.length ? `${nowBuildings.filter((d) => d.is_busy).length} busy now` : "no building list yet"}</div>
 </div>
 
 <div class="grid grid-cols-2">
@@ -111,7 +113,7 @@ nowBuildings.length
       columns: ["building_name", "building_category", "level", "is_busy", "busy_with", "busy_until", "selling_product", "selling_units", "selling_price"],
       header: {building_name: "Building", building_category: "Type", level: "Level", is_busy: "Busy", busy_with: "Working on", busy_until: "Until", selling_product: "Selling", selling_units: "Units", selling_price: "Price"},
       format: {busy_until: shortDate, selling_price: usd, selling_units: num}, sort: "level", reverse: true})
-  : html`<p class="hint">No building list yet. Collector v0.3.0 saves it each day once you have opened your company page in the game.</p>`
+  : html`<p class="hint">No building list yet. It comes from simcotools.com with the daily build.</p>`
 ```
 
 ## How crowded each business is

@@ -12,7 +12,7 @@ with m as (
         sum(amount) filter (where category = 'executive salaries')                 as salaries_events
     from {{ ref('game_money_movements') }} where not is_open_day group by 1
 )
-select c.report_day,
+select c.report_day as day,
     coalesce(m.ledger_retail, 0)      - c.from_retail     as diff_retail,
     coalesce(m.ledger_customers, 0)   - c.from_customers  as diff_customers,
     coalesce(m.ledger_suppliers, 0)   - c.to_suppliers    as diff_suppliers,

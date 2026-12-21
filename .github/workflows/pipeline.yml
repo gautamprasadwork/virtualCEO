@@ -10,7 +10,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write   # to save the public simcotools data next to the collector's files
+  contents: write   # to commit the public simcotools data next to the collector's files
   pages: write
   id-token: write
 
@@ -36,25 +36,11 @@ jobs:
         with: { python-version: "3.12", cache: pip }
       - run: pip install -r requirements.txt
 
-      - name: Raw layer - load collected files
-        run: python pipeline/load_raw.py --db "$VCEO_DB"
-
-      - name: Clean/Game/Reporting - dbt run
-        working-directory: transform
-        run: dbt seed --profiles-dir . && dbt run --profiles-dir .
-
-      # Public market and realm data (simcotools.com). Needs the first run to know which products you trade.
+      # Public company and realm data (simcotools.com): 5 requests, once a day, saved next to the collector's files.
       # If the API is down the site is still built from the data saved on earlier days.
       - name: Public data - fetch from simcotools.com
         continue-on-error: true
-        run: python pipeline/fetch_simcotools.py --db "$VCEO_DB"
-
-      - name: Reload with the public data - raw + dbt run
-        run: python pipeline/load_raw.py --db "$VCEO_DB" && cd transform && dbt run --profiles-dir .
-
-      - name: Data quality - dbt test (blocks publishing on failure)
-        working-directory: transform
-        run: dbt test --profiles-dir .
+        run: python pipeline/fetch_simcotools.py
 
       - name: Save the public data to the repository (data/raw/<date>/simcotools_*.json)
         continue-on-error: true
@@ -74,6 +60,17 @@ jobs:
             cd "$GITHUB_WORKSPACE"; sleep 5
           done
           exit 1
+
+      - name: Raw layer - load collected files
+        run: python pipeline/load_raw.py --db "$VCEO_DB"
+
+      - name: Clean/Game/Reporting - dbt run
+        working-directory: transform
+        run: dbt seed --profiles-dir . && dbt run --profiles-dir .
+
+      - name: Data quality - dbt test (blocks publishing on failure)
+        working-directory: transform
+        run: dbt test --profiles-dir .
 
       - name: Lineage docs
         working-directory: transform

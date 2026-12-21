@@ -54,9 +54,9 @@ parsed as (
 )
 select
     p.* exclude (resource_id_raw),
-    coalesce(p.resource_id_raw, r.resource_id) as resource_id,
+    coalesce(p.resource_id_raw, r.product_id) as resource_id,
     coalesce(s.report_day, cast(timezone('UTC', p.ts) + interval 23 hour as date)) as report_day,
     s.report_day is null as is_open_period
 from parsed p
-left join {{ ref('lookup_products') }} r on lower(r.resource_name) = lower(nullif(p.resource_text, ''))
+left join {{ ref('game_products') }} r on lower(r.product_name) = lower(nullif(p.resource_text, ''))
 asof left join {{ ref('clean_report_days') }} s on p.ts <= s.snapshot_ts

@@ -6,11 +6,11 @@ title: Trading
 import {rows, usd, usdShort, pct0, num, day, dateAxis, moneyAxis, MONEY_MARGIN, productCell, productBars, shortDate, dataTable, pickable, drillHeader} from "./components/util.js";
 import {filterBar, applyFilters, filterLabel, byGrain, perGrain, grainTip} from "./components/filters.js";
 import {SECTOR_COLOR} from "./components/icons.js";
-import {vsMarket, VS_HEADER} from "./components/market.js";
-const allContracts = rows(await FileAttachment("data/contracts.parquet").parquet());
+import {contractsOf, exchangeOf} from "./components/trades.js";
+const trades = rows(await FileAttachment("data/trades.parquet").parquet());
+const allContracts = contractsOf(trades);
 const allLots = rows(await FileAttachment("data/trade_lots.parquet").parquet());
-const allExchange = rows(await FileAttachment("data/exchange.parquet").parquet());
-const allVs = rows(await FileAttachment("data/vs_market.parquet").parquet()).filter((d) => d.channel !== "store");
+const allExchange = exchangeOf(trades);
 ```
 
 ```js
@@ -111,20 +111,6 @@ dataTable(lots, {filename: "matched-lots",
   format: {resource_name: productCell, bought_at: shortDate, sold_at: shortDate, buy_price: usd, sell_price: usd, realised_profit: usd, matched_qty: num, hours_held: num},
   sort: "realised_profit", reverse: true
 })
-```
-
-## Your prices vs the exchange
-
-Each contract and exchange trade next to the exchange's average price (VWAP) for the same product and quality that day (public prices from simcotools.com). **Sells above** and **buys below** the exchange average are better. Exchange buys are left out because the game does not record their quality.
-
-```js
-const vs = vsMarket(applyFilters(allVs, f));
-const better = d3.sum(vs, (d) => d.vs_market);
-display(html`<p>In the chosen range your contracts and trades came out <b>${usd(Math.abs(better))} ${better >= 0 ? "better" : "worse"}</b> than trading everything at the exchange average.</p>`);
-display(dataTable(vs, {filename: "prices-vs-exchange",
-  columns: ["resource_name", "quality", "channel", "side", "trades", "units", "your_price", "market_price", "diff", "vs_market"], header: VS_HEADER,
-  format: {resource_name: productCell, units: num, trades: num, your_price: usd, market_price: usd, diff: (v) => (v > 0 ? "+" : "") + pct0(v), vs_market: usd},
-  sort: "vs_market", reverse: true, rows: 12}));
 ```
 
 ## All contracts

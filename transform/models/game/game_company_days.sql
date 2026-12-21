@@ -7,7 +7,7 @@ select
     (select id from me)                               as company_id,
     c.day,
     coalesce(h.company_value, s.company_value)::decimal(18, 2) as company_value,
-    coalesce(h.company_rank, s.company_rank)          as rank,
+    coalesce(h.company_rank, s.company_rank - 1)      as rank,     -- one numbering: the game's
     s.eva_rank,
     s.workers,
     b.cash::decimal(18, 2)                            as cash,

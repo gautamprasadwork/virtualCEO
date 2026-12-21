@@ -53,4 +53,4 @@ Sim Companies (your logged-in browser)
 
 - [Data lineage & column docs (dbt)](./dbt-docs/index.html): every table, column and test, with the graph from raw files to reports.
 - [Query it in your browser](./sql): run your own SQL on every table on the Data & SQL page.
-- [Download the warehouse](./download/virtualceo.duckdb): the full DuckDB database. Open it with `duckdb virtualceo.duckdb` and query `reporting.daily_kpis`.
+- [Download the warehouse](./download/virtualceo.duckdb): the full DuckDB database. Open it with `duckdb virtualceo.duckdb` and query `game.company_days`.

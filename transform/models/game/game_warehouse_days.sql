@@ -1,5 +1,6 @@
-{{ config(alias='stock_days', materialized='table') }}
--- Grain: one product at one quality in your warehouse at the end of one collection day.
+{{ config(alias='warehouse_days', materialized='table') }}
+-- Grain: one product at one quality in your warehouse when the collector ran.
+-- Goods placed in stores are not in the warehouse: total stock is company_days.stock_at_cost.
 select
     snapshot_date as day, resource_id as product_id, quality,
     quantity::decimal(24, 4)               as quantity,

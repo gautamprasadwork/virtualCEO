@@ -60,7 +60,7 @@ game       reference:  companies · products · product_inputs (recipes) · buil
                          ├─ transactions       (store, contract and exchange buys/sells; cost and profit)
                          ├─ production_runs    ├─ expenses       ├─ building_upgrades
                          └─ bonds · bond_payments
-           state:      company_days · stock_days · executives (role periods) · executive_days · buildings
+           state:      company_days · warehouse_days · executives (role periods) · executive_days · buildings
            public:     market_days (exchange prices per product+quality) · economy_phases · realm_days ·
                        building_counts   (from simcotools.com)
 

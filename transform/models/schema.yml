@@ -172,58 +172,22 @@ models:
         description: "me, supplier, customer, both or bond holder."
         tests: [{accepted_values: {values: ['me', 'supplier', 'customer', 'both', 'bond holder']}}]
 
-  - name: game_products
-    description: "One row = one product in the game (the full catalogue, traded or not), with where it is made and sold."
-    columns:
-      - {name: product_id, description: "The game's resource id (Tree = 150, Power = 1).", tests: [unique, not_null]}
-      - {name: product_name, description: "Name in the game.", tests: [unique, not_null]}
-      - {name: sector, description: "Group such as Agriculture or Aerospace."}
-      - name: made_in_building_type_id
-        description: "Kind of building that produces it; joins building_types."
-        tests: [{relationships: {to: ref('game_building_types'), field: building_type_id}}]
-      - name: sold_in_building_type_id
-        description: "Store or sales office that sells it to the public, if any; joins building_types."
-        tests: [{relationships: {to: ref('game_building_types'), field: building_type_id}}]
-      - {name: units_per_hour_level1, description: "Production speed of a level-1 building, before bonuses. For trees it depends on quality (the longer it grows, the higher the quality)."}
-      - {name: transport_per_unit, description: "Transport units needed per unit."}
-      - {name: is_exchange_tradable, description: "Can be bought and sold on the exchange."}
-      - {name: is_research, description: "Is a research product."}
-      - {name: production_season, description: "Season it can be produced in, if seasonal."}
-      - {name: retail_season, description: "Season it sells in stores, if seasonal (Tree = Xmas)."}
-
-  - name: game_product_inputs
-    description: "One row = one input needed to make one unit of a product (the game's recipe). Satellite needs 8 x product 79, 4 x 80, 2 x 82 and 1 x 88."
-    columns:
-      - name: product_id
-        description: "Product being made; joins products."
-        tests: [not_null, {relationships: {to: ref('game_products'), field: product_id}}]
-      - name: input_product_id
-        description: "Product used up; joins products."
-        tests: [not_null, {relationships: {to: ref('game_products'), field: product_id}}]
-      - {name: quantity_per_unit, description: "Units of the input needed for one unit."}
-
-  - name: game_building_types
-    description: "One row = one kind of building in the game (the full catalogue), and when you first built one."
-    columns:
-      - {name: building_type_id, description: "The game's building code (Xmas market = 50), as used in the ledger.", tests: [unique, not_null]}
-      - {name: building_type_name, description: "Name in the game.", tests: [not_null]}
-      - name: category
-        description: "production, sales, seasonal, research and so on."
-        tests: [not_null]
-      - {name: construction_units, description: "Construction units needed to build level 1."}
-      - {name: build_hours, description: "Hours to build level 1."}
-      - {name: salary_modifier, description: "Wage level of the building compared with the average."}
-      - {name: first_built, description: "When you first finished building one (empty = never built)."}
-
   - name: game_calendar
-    description: One row = one game day covered by the data.
+    description: >
+      One row = one game day covered by the data, with what the whole realm looked like that day
+      (realm columns are public data from simcotools.com).
     columns:
       - {name: day, description: "The game day.", tests: [unique, not_null]}
       - {name: week_start, description: "Monday of that week."}
       - {name: month, description: "Year-month, such as 2026-12."}
       - {name: weekday, description: "Monday to Sunday."}
-      - {name: economy_phase, description: "recession, normal or boom (from 22 Dec 2026)."}
+      - name: economy_phase
+        description: "recession, normal or boom: the game's own value when collected, else simcotools.com."
+        tests: [{accepted_values: {values: [recession, normal, boom]}}]
       - {name: is_open_day, description: "True for the day still running."}
+      - {name: realm_active_companies, description: "Companies active in the realm that day (your rank is out of these)."}
+      - {name: realm_companies_value, description: "Value of all companies in the realm together."}
+      - {name: realm_buildings, description: "Buildings in the whole realm."}
 
   - name: game_executives
     description: "One row = one executive in one role at one salary for a period. valid_to empty = still in that role."
@@ -257,7 +221,7 @@ models:
     columns:
       - {name: day, description: "Game day.", tests: [unique, not_null]}
       - {name: company_value, description: "Company value at the day's close."}
-      - {name: rank, description: "Leaderboard rank."}
+      - {name: rank, description: "Leaderboard rank, as the game numbers it (simcotools numbers it one higher; converted)."}
       - {name: cash, description: "Cash at the day's close."}
       - {name: receivables, description: "Money owed to you."}
       - {name: stock_value, description: "Stock after the game's write-down."}
@@ -282,8 +246,11 @@ models:
       - {name: sales_bonus_pct, description: "Sales speed bonus in %."}
       - {name: production_bonus_pct, description: "Production speed bonus in %."}
 
-  - name: game_stock_days
-    description: One row = one product at one quality in your warehouse at the end of one collection day.
+  - name: game_warehouse_days
+    description: >
+      One row = one product at one quality in your warehouse when the collector ran (in the morning,
+      after the game day closed). Goods placed in your stores for sale are NOT in the warehouse, so
+      this is less than the balance sheet's stock (company_days.stock_at_cost), often much less.
     columns:
       - {name: day, description: "Snapshot day.", tests: [not_null]}
       - name: product_id
@@ -298,85 +265,94 @@ models:
       - {name: total_cost, description: "Total cost of the stock."}
 
   - name: game_buildings
-    description: One row = one of your buildings on one collection day (from 22 Dec 2026).
+    description: >
+      One row = one of your buildings on one day. The list, type and level come from simcotools.com
+      every day (from 21 Dec 2026); busy and selling details come from the collector on days you opened
+      your company page in the game (empty otherwise). Category: join building_types.
     columns:
-      - {name: day, description: "Snapshot day."}
-      - {name: building_id, description: "The game's id for this one building."}
-      - {name: building_type_id, description: "Kind of building."}
+      - {name: day, description: "Day.", tests: [not_null]}
+      - {name: building_id, description: "The game's id for this one building.", tests: [not_null]}
+      - name: building_type_id
+        description: "Kind of building; joins building_types.building_type_id."
+        tests: [{relationships: {to: ref('game_building_types'), field: building_type_id}}]
+      - {name: building_name, description: "Name you gave it in the game, else the type name."}
       - {name: level, description: "Level that day."}
       - {name: is_busy, description: "Working at collection time."}
-      - {name: busy_until, description: "When the current job ends."}
-      - {name: building_code, description: "The game's building code as text."}
-      - {name: building_category, description: "Production, store, research and so on."}
       - {name: busy_with, description: "What the building is doing."}
+      - {name: busy_until, description: "When the current job ends."}
       - {name: selling_product_id, description: "Product a store is selling; joins products.product_id."}
       - {name: selling_quantity, description: "Units on sale."}
       - {name: selling_price, description: "Price on sale."}
 
-  # ---------------- reporting: dashboard-ready answers ----------------
-  - name: game_market_days
-    description: >
-      One row = one product at one quality on the exchange on one day: open, high, low and close
-      prices, units traded and the volume-weighted average price. Public data from simcotools.com,
-      for every product and quality you traded or held. Same money unit as transactions.
-    columns:
-      - {name: day, description: "Exchange day (UTC).", tests: [not_null]}
-      - name: product_id
-        description: "Product; joins products.product_id."
-        tests: [not_null, {relationships: {to: ref('game_products'), field: product_id}}]
-      - {name: quality, description: "Quality level."}
-      - {name: open_price, description: "First trade price of the day."}
-      - {name: high_price, description: "Highest trade price of the day."}
-      - {name: low_price, description: "Lowest trade price of the day."}
-      - {name: close_price, description: "Last trade price of the day."}
-      - {name: volume, description: "Units traded on the exchange that day."}
-      - {name: vwap, description: "Volume-weighted average price: what a unit really sold for on average."}
-
-  - name: game_economy_phases
-    description: One row = one period of one economy phase (boom, normal, recession) in the realm. Public data from simcotools.com.
-    columns:
-      - {name: economy_phase, description: "boom, normal or recession.", tests: [not_null]}
-      - {name: starts_at, description: "When the phase began.", tests: [not_null, unique]}
-      - {name: ends_at, description: "When the phase ended (or is due to end)."}
-      - {name: days, description: "Length in days."}
-
-  - name: game_realm_days
-    description: One row = the whole Magnates realm on one day. Public data from simcotools.com.
-    columns:
-      - {name: day, description: "Realm day.", tests: [unique, not_null]}
-      - {name: active_companies, description: "Companies active that day."}
-      - {name: companies_value, description: "Value of all companies together."}
-      - {name: total_buildings, description: "Buildings in the realm."}
-      - {name: bonds_sold, description: "Bonds sold by all companies together."}
-      - {name: economy_phase, description: "Economy phase that day."}
-
   - name: game_building_counts
     description: >
-      One row = one building type in the realm on one fetch day: how many exist and their share of
-      all buildings. Shows how crowded each business is. Public data from simcotools.com, from 21 Dec.
+      One row = one building type in the whole realm on one fetch day: how many exist. Shows how
+      crowded each business is. Name: join building_types. Public data from simcotools.com, from 21 Dec.
     columns:
       - {name: day, description: "Fetch day.", tests: [not_null]}
       - name: building_type_id
         description: "Building type; joins building_types.building_type_id."
-        tests: [{relationships: {to: ref('game_building_types'), field: building_type_id}}]
-      - {name: building_name, description: "Building name."}
+        tests: [not_null, {relationships: {to: ref('game_building_types'), field: building_type_id}}]
       - {name: buildings_in_realm, description: "How many of these buildings exist in the realm."}
-      - {name: share, description: "Share of all buildings in the realm (0-1)."}
 
+  # ---------------- reporting: dashboard-ready answers ----------------
   - name: daily_kpis
-    description: One row per day with the headline numbers used across the dashboards.
+    description: >
+      One row per day with the headline numbers used across the dashboards. A view: calculated from
+      company_days and transactions each time it is read, so nothing is stored twice.
     columns:
-      - name: report_day
+      - name: day
         tests: [unique, not_null]
-  - name: retail_by_quality
-    description: Store sales per day, product and quality - units, revenue, cost, gross profit, margin.
-  - name: partner_summary
-    description: One row per trading partner - volume bought and sold, profit, activity period.
-  - name: supplier_prices
-    description: Average and best price paid per product, quality and supplier.
   - name: trade_matches
     description: >
       Each sale matched to the purchase it came from (first in, first out) per product and
       quality - buy price, sell price, realised profit and hours the stock was held.
   - name: reconciliation_checks
     description: Ledger totals vs the game's cash flow statement per day; differences should be ~0.
+    columns:
+      - name: day
+        tests: [unique, not_null]
+
+seeds:
+  - name: game_products
+    description: "One row = one product in the game (the full catalogue, traded or not), with where it is made and sold."
+    columns:
+      - {name: product_id, description: "The game's resource id (Tree = 150, Power = 1).", tests: [unique, not_null]}
+      - {name: product_name, description: "Name in the game.", tests: [unique, not_null]}
+      - {name: sector, description: "Group such as Agriculture or Aerospace."}
+      - name: made_in_building_type_id
+        description: "Kind of building that produces it; joins building_types."
+        tests: [{relationships: {to: ref('game_building_types'), field: building_type_id}}]
+      - name: sold_in_building_type_id
+        description: "Store or sales office that sells it to the public, if any; joins building_types."
+        tests: [{relationships: {to: ref('game_building_types'), field: building_type_id}}]
+      - {name: units_per_hour_level1, description: "Production speed of a level-1 building, before bonuses. For trees it depends on quality (the longer it grows, the higher the quality)."}
+      - {name: transport_per_unit, description: "Transport units needed per unit."}
+      - {name: is_exchange_tradable, description: "Can be bought and sold on the exchange."}
+      - {name: is_research, description: "Is a research product."}
+      - {name: production_season, description: "Season it can be produced in, if seasonal."}
+      - {name: retail_season, description: "Season it sells in stores, if seasonal (Tree = Xmas)."}
+
+  - name: game_product_inputs
+    description: "One row = one input needed to make one unit of a product (the game's recipe). Satellite needs 8 x product 79, 4 x 80, 2 x 82 and 1 x 88."
+    columns:
+      - name: product_id
+        description: "Product being made; joins products."
+        tests: [not_null, {relationships: {to: ref('game_products'), field: product_id}}]
+      - name: input_product_id
+        description: "Product used up; joins products."
+        tests: [not_null, {relationships: {to: ref('game_products'), field: product_id}}]
+      - {name: quantity_per_unit, description: "Units of the input needed for one unit."}
+
+  - name: game_building_types
+    description: "One row = one kind of building in the game (the full catalogue)."
+    columns:
+      - {name: building_type_id, description: "The game's building code (Xmas market = 50), as used in the ledger.", tests: [unique, not_null]}
+      - {name: building_type_name, description: "Name in the game.", tests: [not_null]}
+      - name: category
+        description: "production, sales, seasonal, research and so on."
+        tests: [not_null]
+      - {name: construction_units, description: "Construction units needed to build level 1."}
+      - {name: build_hours, description: "Hours to build level 1."}
+      - {name: salary_modifier, description: "Wage level of the building compared with the average."}
+

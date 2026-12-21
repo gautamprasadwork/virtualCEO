@@ -12,7 +12,7 @@ with moves as (
     from moves
 ), ranges as (select *, cum_end - qty as cum_start from cum)
 select
-    i.product_id as resource_id, i.quality,
+    i.product_id, i.quality,
     i.transaction_id as buy_id, o.transaction_id as sell_id,
     i.time as bought_at, o.time as sold_at,
     least(i.cum_end, o.cum_end) - greatest(i.cum_start, o.cum_start) as matched_qty,

@@ -8,7 +8,6 @@ import {filterBar, applyFilters, filterLabel, byGrain, lastByGrain, perGrain, gr
 const kpiAll = rows(await FileAttachment("data/kpi_daily.parquet").parquet()).filter((d) => d.company_rank != null || d.sales != null);
 const txAll = rows(await FileAttachment("data/transactions.parquet").parquet());
 const status = await FileAttachment("data/pipeline_status.json").json();
-const realm = rows(await FileAttachment("data/realm.parquet").parquet());
 ```
 
 ```js
@@ -19,7 +18,7 @@ const setPick = (v) => (pick.value = v);
 
 # Company overview
 
-<div class="note">Daily figures from the game's own books for <b>Shrek X65W</b> (Sim Companies, Magnates realm). One game day closes at ~02:10 Warsaw time. Last collection: <b>${status.last_collection}</b>. Economy: <b>${realm.at(-1)?.economy_phase ?? "–"}</b>. <b>Click any bar</b> to see the transactions behind it.</div>
+<div class="note">Daily figures from the game's own books for <b>Shrek X65W</b> (Sim Companies, Magnates realm). One game day closes at ~02:10 Warsaw time. Last collection: <b>${status.last_collection}</b>. Economy: <b>${kpiAll.at(-1)?.economy_phase ?? "–"}</b>. <b>Click any bar</b> to see the transactions behind it.</div>
 
 ```js
 const f = view(filterBar({days: kpiAll.map((d) => d.report_day)}));
@@ -35,13 +34,12 @@ const tx = applyFilters(txAll, f);
 const last = kpi.at(-1) ?? {}, first = kpi[0] ?? {};
 const g = f.grain;
 const kpiG = lastByGrain(kpi, g);
-const realmLast = realm.filter((d) => d.report_day <= (last.report_day ?? "9999") && d.active_companies != null).at(-1) ?? {};
 const sum = (k) => d3.sum(kpi, (d) => d[k]);
 ```
 
 
 <div class="grid grid-cols-4">
-  <div class="card"><h2>Rank (latest)</h2><span class="big">#${num(last.company_rank)}</span><br>${realmLast.active_companies ? `of ${num(realmLast.active_companies)} active companies (top ${d3.format(".1%")(last.company_rank / realmLast.active_companies)})` : ""}${first.company_rank && last.company_rank ? ` · ${num(first.company_rank - last.company_rank)} places in range` : ""}</div>
+  <div class="card"><h2>Rank (latest)</h2><span class="big">#${num(last.company_rank)}</span><br>${last.realm_active_companies ? `of ${num(last.realm_active_companies)} active companies (top ${d3.format(".1%")(last.company_rank / last.realm_active_companies)})` : ""}${first.company_rank && last.company_rank ? ` · ${num(first.company_rank - last.company_rank)} places in range` : ""}</div>
   <div class="card"><h2>Company value</h2><span class="big">${usdShort(last.company_value)}</span><br>${last.company_value / first.company_value >= 10 ? `×${num(last.company_value / first.company_value)}` : pct(last.company_value / first.company_value - 1)} in range</div>
   <div class="card"><h2>Net income (range)</h2><span class="big">${usdShort(sum("net_income"))}</span><br>margin ${pct0(sum("net_income") / sum("sales"))}</div>
   <div class="card"><h2>Comprehensive income</h2><span class="big">${usdShort(sum("total_comprehensive_income"))}</span><br>incl. stock revaluation</div>

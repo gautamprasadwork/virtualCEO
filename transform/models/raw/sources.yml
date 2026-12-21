@@ -7,7 +7,7 @@ sources:
       Every column is text; nothing is changed or removed here.
     tables:
       - name: file_log
-        description: Every collected file stored word for word, with its sha256 checksum (audit trail).
+        description: Every collected file with its sha256 checksum and size (audit trail; the originals are in git).
       - name: ledger_entries
         description: Transaction ledger (game export "account history"). Overlapping days are loaded more than once and de-duplicated in the clean layer.
       - name: income_statement
@@ -36,5 +36,3 @@ sources:
         description: One row per realm day from simcotools.com (active companies, total value, phase).
       - name: simcotools_building_counts
         description: Number of buildings of each type in the realm on each fetch day, from simcotools.com.
-      - name: simcotools_market
-        description: Daily exchange candles (open, high, low, close, volume, VWAP) per product and quality, from simcotools.com.

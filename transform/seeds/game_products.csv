@@ -1,4 +1,4 @@
-resource_id,resource_name,sector,made_in_building_type_id,sold_in_building_type_id,units_per_hour_level1,transport_per_unit,is_exchange_tradable,is_research,production_season,retail_season
+product_id,product_name,sector,made_in_building_type_id,sold_in_building_type_id,units_per_hour_level1,transport_per_unit,is_exchange_tradable,is_research,production_season,retail_season
 1,Power,Energy,35,,6000,0,true,false,,
 2,Water,Resources,47,,3300,0,true,false,,
 3,Apples,Agriculture,43,37,250,1,true,false,,

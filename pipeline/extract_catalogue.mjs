@@ -40,12 +40,12 @@ const salesAt = src.search(/=\{\d+:\[[\d,]+\](,\d+:\[[\d,]+\])+\}/);
 const sales = evalLiteral(literalAt(src.indexOf("{", salesAt)));
 if (!resources || !buildings || !sales[50]) throw new Error("catalogue not found: the bundle layout changed");
 
-const old = new Map(fs.readFileSync(new URL("lookup_products.csv", SEEDS), "utf8").trim().split("\n").slice(1)
+const old = new Map(fs.readFileSync(new URL("game_products.csv", SEEDS), "utf8").trim().split("\n").slice(1)
   .map((l) => l.match(/^(\d+),"?([^"]*)"?,(.*)$/)).filter(Boolean).map((m) => [m[1], {name: m[2], sector: m[3]}]));
 const csv = (rows) => rows.map((r) => r.map((v) => (v == null ? "" : /[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : v)).join(",")).join("\n") + "\n";
 const soldIn = new Map(Object.entries(sales).flatMap(([b, ids]) => ids.map((id) => [String(id), b])));
 
-const products = [["resource_id", "resource_name", "sector", "made_in_building_type_id", "sold_in_building_type_id",
+const products = [["product_id", "product_name", "sector", "made_in_building_type_id", "sold_in_building_type_id",
   "units_per_hour_level1", "transport_per_unit", "is_exchange_tradable", "is_research", "production_season", "retail_season"]];
 for (const [id, r] of Object.entries(resources).sort((a, b) => a[0] - b[0])) {
   const o = old.get(id);
@@ -59,7 +59,7 @@ const btypes = [["building_type_id", "building_type_name", "category", "construc
 for (const [id, b] of Object.entries(buildings).sort((a, b) => a[0] - b[0]))
   btypes.push([id, en[`be-bl-${id}`] ?? `Building ${id}`, b.category, b.costUnits, b.buildDuration / 3600, b.salaryModifier]);
 
-fs.writeFileSync(new URL("lookup_products.csv", SEEDS), csv(products));
-fs.writeFileSync(new URL("lookup_product_inputs.csv", SEEDS), csv(inputs));
-fs.writeFileSync(new URL("lookup_building_types.csv", SEEDS), csv(btypes));
+fs.writeFileSync(new URL("game_products.csv", SEEDS), csv(products));
+fs.writeFileSync(new URL("game_product_inputs.csv", SEEDS), csv(inputs));
+fs.writeFileSync(new URL("game_building_types.csv", SEEDS), csv(btypes));
 console.log(`products ${products.length - 1}, recipe lines ${inputs.length - 1}, building types ${btypes.length - 1}`);

@@ -5,9 +5,8 @@ title: Stores
 ```js
 import {rows, usd, usdShort, pct0, num, day, dateAxis, moneyAxis, MONEY_MARGIN, productBars, productCell, shortDate, dataTable, pickable, drillHeader} from "./components/util.js";
 import {filterBar, applyFilters, filterLabel, byGrain, perGrain, grainTip} from "./components/filters.js";
-import {vsMarket, VS_HEADER} from "./components/market.js";
-const all = rows(await FileAttachment("data/retail_sales.parquet").parquet());
-const allVs = rows(await FileAttachment("data/vs_market.parquet").parquet()).filter((d) => d.channel === "store");
+const all = storeSalesOf(rows(await FileAttachment("data/trades.parquet").parquet()));
+import {storeSalesOf} from "./components/trades.js";
 ```
 
 ```js
@@ -81,19 +80,4 @@ dataTable(byQ, {filename: "store-sales-by-quality",
   format: {product: (v, i, data) => productCell(v, i, data), units: num, price: usd, unit_cost: usd, profit_per_unit: usd, revenue: usd, profit: usd, margin: pct0},
   sort: "profit", reverse: true
 })
-```
-
-## Store prices vs the exchange
-
-What your stores earned per unit next to what the same product and quality sold for on the exchange that day (VWAP, public prices from simcotools.com). A positive difference is the extra the stores made over selling on the exchange (store wages not included).
-
-```js
-const vs = vsMarket(applyFilters(allVs, f));
-const extra = d3.sum(vs, (d) => d.vs_market);
-display(html`<p>In the chosen range the stores earned <b>${usd(Math.abs(extra))} ${extra >= 0 ? "more" : "less"}</b> than selling the same units at the exchange average.</p>`);
-display(dataTable(vs, {filename: "store-vs-exchange",
-  columns: ["resource_name", "quality", "units", "your_price", "market_price", "diff", "vs_market"],
-  header: {...VS_HEADER, your_price: "Store price", vs_market: "Extra vs exchange"},
-  format: {resource_name: productCell, units: num, your_price: usd, market_price: usd, diff: (v) => (v > 0 ? "+" : "") + pct0(v), vs_market: usd},
-  sort: "vs_market", reverse: true}));
 ```

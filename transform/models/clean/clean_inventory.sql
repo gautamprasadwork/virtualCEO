@@ -3,7 +3,7 @@
 select
     w._file_date as snapshot_date,
     w.resource as resource_name,
-    r.resource_id,
+    r.product_id as resource_id,
     w.quality::integer as quality,
     w.amount::double as quantity,
     (w.cost_labor::double + w.cost_management::double + w.cost_3rd_party::double
@@ -13,4 +13,4 @@ select
     w.cost_management::double as cost_management,
     w.cost_3rd_party::double as cost_purchased
 from {{ source('raw','inventory') }} w
-left join {{ ref('lookup_products') }} r on lower(r.resource_name) = lower(w.resource)
+left join {{ ref('game_products') }} r on lower(r.product_name) = lower(w.resource)

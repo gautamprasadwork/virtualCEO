@@ -4,8 +4,8 @@ Design
 - Raw files are immutable; the collector writes one folder per collection day.
 - Every run rebuilds the raw layer from ALL raw folders (full refresh). The data is small
   and this keeps the load idempotent: re-running never duplicates rows.
-- Each file is also stored verbatim in raw.file_log (content + sha256), so the
-  database alone can reproduce every original CSV/JSON.
+- raw.file_log lists every file with its sha256 and size (an audit trail). The file text itself
+  is not stored again: git keeps the originals, and the checksum proves they are unchanged.
 - All CSV columns are loaded as text; typing happens in the clean layer (dbt).
 
 Usage: python pipeline/load_raw.py [--raw data/raw] [--db warehouse/virtualceo.duckdb]
@@ -40,7 +40,6 @@ JSON_FILES = {
     "simcotools_phases.json": "simcotools_phases",
     "simcotools_realm_days.json": "simcotools_realm_days",
     "simcotools_building_counts.json": "simcotools_building_counts",
-    "simcotools_market.json": "simcotools_market",
 }
 DATE_DIR = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
@@ -67,7 +66,7 @@ def main() -> int:
     con.execute(
         """create or replace table raw.file_log(
             file_date date, file_name varchar, sha256 varchar,
-            bytes bigint, content varchar, primary key(file_date, file_name))"""
+            bytes bigint, primary key(file_date, file_name))"""
     )
 
     staged: dict[str, list[str]] = {}
@@ -75,9 +74,8 @@ def main() -> int:
         for f in sorted(day.iterdir()):
             data = f.read_bytes()
             con.execute(
-                "insert into raw.file_log values (?,?,?,?,?)",
-                [day.name, f.name, hashlib.sha256(data).hexdigest(), len(data),
-                 data.decode("utf-8")],
+                "insert into raw.file_log values (?,?,?,?)",
+                [day.name, f.name, hashlib.sha256(data).hexdigest(), len(data)],
             )
             # the ledger may arrive as several files per day (account_history_<HHMMSS>.csv)
             csv_name = "account_history.csv" if re.match(r"account_history(_\d+)?\.csv$", f.name) else f.name

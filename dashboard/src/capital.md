@@ -7,9 +7,11 @@ import {rows, usd, usdShort, pct0, num, day, dateAxis, moneyAxis, MONEY_MARGIN, 
 import {filterBar, applyFilters, iso, byGrain, lastByGrain, perGrain, grainTip} from "./components/filters.js";
 const kpiAll = rows(await FileAttachment("data/kpi_daily.parquet").parquet()).filter((d) => d.cash != null);
 const inv = rows(await FileAttachment("data/inventory.parquet").parquet());
-const ledger = rows(await FileAttachment("data/ledger_daily.parquet").parquet());
 const execs = rows(await FileAttachment("data/executives.parquet").parquet());
 const txAll = rows(await FileAttachment("data/transactions.parquet").parquet());
+// money in/out per day and type, summed from the ledger lines (no separate file)
+const ledger = d3.rollups(txAll, (v) => ({report_day: v[0].report_day, category: v[0].category, category_group: v[0].category_group,
+  amount: d3.sum(v, (d) => d.amount), txns: v.length}), (d) => `${d.report_day}|${d.category}`).map(([, o]) => o);
 const bondsAll = rows(await FileAttachment("data/bonds.parquet").parquet());
 const expAll = rows(await FileAttachment("data/expenses.parquet").parquet());
 ```
@@ -60,7 +62,7 @@ const costs = applyFilters(ledger, {from: f.from, to: f.to}).filter((d) =>
   <div class="card">${resize((width) => productBars(
     d3.rollups(invLast, (v) => ({label: `${v[0].resource_name} Q${v[0].quality}`, product: v[0].resource_name, sector: v[0].sector,
       value: d3.sum(v, (d) => d.cost_value)}), (d) => `${d.resource_name} Q${d.quality}`).map(([, o]) => o),
-    {width, title: `Stock on hand at cost (${snapDates.at(-1) ?? "–"})`}))}</div>
+    {width, title: `Warehouse at cost (${snapDates.at(-1) ?? "–"})`}))}</div>
 </div>
 
 <div class="grid grid-cols-2">
@@ -93,25 +95,15 @@ display(pick == null
       format: {ts: shortDate, amount: usd}, sort: "amount", rows: 12})}</div>`);
 ```
 
-## Stock on hand (latest snapshot in range)
+## Warehouse (latest snapshot in range)
 
-Each product at what it cost you and at the exchange's last closing price for the same quality (public prices from simcotools.com). "Market − cost" is what you would gain (or lose) by selling everything at that price, before the exchange fee. Products with no exchange trades show no market price.
-
-```js
-const mv = invLast.filter((d) => d.market_value != null);
-display(html`<div class="grid grid-cols-3">
-  <div class="card"><h2>Stock at cost</h2><span class="big">${usdShort(d3.sum(invLast, (d) => d.cost_value))}</span><br>${num(invLast.length)} product/quality lines</div>
-  <div class="card"><h2>Stock at market price</h2><span class="big">${usdShort(d3.sum(mv, (d) => d.market_value))}</span><br>for the ${num(mv.length)} lines the exchange prices</div>
-  <div class="card"><h2>Market − cost</h2><span class="big">${usdShort(d3.sum(mv, (d) => d.market_value - d.cost_value))}</span><br>${pct0(d3.sum(mv, (d) => d.market_value) / d3.sum(mv, (d) => d.cost_value) - 1)} on those lines</div>
-</div>`);
-```
+What sat in your warehouse when the collector ran, at what it cost you. Goods already placed in your stores are not in the warehouse, so this is less than the stock on the balance sheet (the chart above).
 
 ```js
-dataTable(invLast.map((d) => ({...d, gain: d.market_value == null ? null : d.market_value - d.cost_value})), {filename: "stock-on-hand",
-  columns: ["snapshot_date", "resource_name", "quality", "quantity", "unit_cost", "cost_value", "market_price", "market_value", "gain"],
-  header: {snapshot_date: "Snapshot", resource_name: "Product", quality: "Q", quantity: "Units", unit_cost: "Cost / unit", cost_value: "Value at cost",
-           market_price: "Market price", market_value: "Value at market", gain: "Market − cost"},
-  format: {resource_name: productCell, quantity: num, unit_cost: usd, cost_value: usd, market_price: usd, market_value: usd, gain: usd},
+dataTable(invLast, {filename: "warehouse",
+  columns: ["snapshot_date", "resource_name", "quality", "quantity", "unit_cost", "cost_value"],
+  header: {snapshot_date: "Snapshot", resource_name: "Product", quality: "Q", quantity: "Units", unit_cost: "Cost / unit", cost_value: "Value at cost"},
+  format: {resource_name: productCell, quantity: num, unit_cost: usd, cost_value: usd},
   sort: "cost_value", reverse: true
 })
 ```
