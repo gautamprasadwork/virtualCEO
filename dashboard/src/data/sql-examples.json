@@ -1,66 +1,66 @@
 [
   {
-    "title": "Which product and quality earned the most in my stores?",
-    "sql": "select product_name, quality,\n       round(sum(quantity), 1) as units,\n       round(sum(profit))      as profit\nfrom game.transactions\nwhere channel = 'store'\ngroup by product_name, quality\norder by profit desc;"
+    "title": "Which product and quality earned the most in my shops?",
+    "sql": "select product_name, quality,\n       round(sum(quantity), 1) as units,\n       round(sum(profit))      as profit\nfrom game.trade\nwhere channel = 'store'\ngroup by product_name, quality\norder by profit desc;"
   },
   {
     "title": "Which partner sold me each product cheapest?",
-    "sql": "select product_name, quality, partner_name,\n       count(*)                 as deals,\n       round(avg(unit_price), 2) as avg_price\nfrom game.transactions\nwhere channel = 'contract' and direction = 'buy'\ngroup by product_name, quality, partner_name\nqualify rank() over (partition by product_name, quality order by avg(unit_price)) = 1\norder by product_name, quality;"
+    "sql": "select product_name, quality, partner_name,\n       count(*)                                 as deals,\n       round(sum(amount) / sum(quantity), 2)    as avg_price\nfrom game.trade\nwhere channel = 'contract' and direction = 'buy'\ngroup by product_name, quality, partner_name\nqualify rank() over (partition by product_name, quality order by avg_price) = 1\norder by product_name, quality;"
   },
   {
-    "title": "What raw materials do 100 Satellites need? (recipe join)",
-    "sql": "select i.product_name as input,\n       100 * pi.quantity_per_unit as units_needed,\n       m.building_type_name       as made_in\nfrom game.product_inputs pi\njoin game.products p on p.product_id = pi.product_id\njoin game.products i on i.product_id = pi.input_product_id\nleft join game.building_types m on m.building_type_id = i.made_in_building_type_id\nwhere p.product_name = 'Satellite'\norder by units_needed desc;"
+    "title": "What raw materials do 100 Satellites need? (unnest the recipe)",
+    "sql": "select r.input_name,\n       100 * r.quantity_per_unit as units_needed\nfrom game.products p,\n     unnest(p.recipe) as t(r)\nwhere p.product_name = 'Satellite';"
   },
   {
     "title": "Top 10 partners by volume, with a join to companies",
-    "sql": "select c.company_name, c.role,\n       count(*)                                                   as deals,\n       round(sum(t.amount) filter (where t.direction = 'buy'))  as bought_from,\n       round(sum(t.amount) filter (where t.direction = 'sell')) as sold_to\nfrom game.transactions t\njoin game.companies c on c.company_id = t.partner_id\ngroup by c.company_name, c.role\norder by coalesce(bought_from, 0) + coalesce(sold_to, 0) desc\nlimit 10;"
+    "sql": "select c.company_name, c.role,\n       count(*)                                                   as deals,\n       round(sum(t.amount) filter (where t.direction = 'buy'))  as bought_from,\n       round(sum(t.amount) filter (where t.direction = 'sell')) as sold_to\nfrom game.trade t\njoin game.companies c on c.company_id = t.partner_id\nwhere t.channel = 'contract'\ngroup by all\norder by coalesce(bought_from, 0) + coalesce(sold_to, 0) desc\nlimit 10;"
   },
   {
     "title": "Company value: daily change and running net profit",
-    "sql": "select day,\n       company_value,\n       company_value - lag(company_value) over (order by day) as value_change,\n       sum(net_profit) over (order by day)                    as running_net_profit\nfrom game.company_days\norder by day;"
+    "sql": "select day,\n       company_value,\n       company_value - lag(company_value) over (order by day) as value_change,\n       sum(net_profit) over (order by day)                    as running_net_profit\nfrom game.company_profile\norder by day;"
   },
   {
-    "title": "Best day for each product in stores",
-    "sql": "with daily as (\n  select product_name, day, sum(profit) as profit\n  from game.transactions\n  where channel = 'store'\n  group by product_name, day\n)\nselect product_name, day, round(profit) as profit\nfrom daily\nqualify row_number() over (partition by product_name order by profit desc) = 1\norder by profit desc;"
+    "title": "My rank among all active companies, and the economy",
+    "sql": "select day, rank, realm_active_companies,\n       round(100.0 * rank / realm_active_companies, 1) as top_pct,\n       economy_phase\nfrom game.company_profile\nwhere rank is not null\norder by day;"
+  },
+  {
+    "title": "Best day for each product in my shops",
+    "sql": "with daily as (\n  select product_name, day, sum(profit) as profit\n  from game.trade\n  where channel = 'store'\n  group by product_name, day\n)\nselect product_name, day, round(profit) as profit\nfrom daily\nqualify row_number() over (partition by product_name order by profit desc) = 1\norder by profit desc;"
   },
   {
     "title": "Biggest single contracts",
-    "sql": "select time, direction, partner_name, product_name, quality,\n       quantity, unit_price, amount, profit\nfrom game.transactions\nwhere channel = 'contract'\norder by amount desc\nlimit 15;"
+    "sql": "select time, direction, partner_name, product_name, quality,\n       quantity, unit_price, amount, profit\nfrom game.trade\nwhere channel = 'contract'\norder by amount desc\nlimit 15;"
   },
   {
-    "title": "Interest paid per bond holder vs what I borrowed",
-    "sql": "with borrowed as (\n  select holder_id, holder_name, sum(amount) as borrowed\n  from game.bonds group by holder_id, holder_name\n), paid as (\n  select holder_id, sum(amount) as interest_paid, count(*) as payments\n  from game.bond_payments group by holder_id\n)\nselect b.holder_name, b.borrowed, p.interest_paid, p.payments,\n       round(100 * p.interest_paid / b.borrowed, 1) as interest_pct_of_loan\nfrom borrowed b join paid p using (holder_id)\norder by interest_paid desc;"
+    "title": "Money in and out by type, per week (everything that is not trading)",
+    "sql": "select date_trunc('week', day) as week, movement_type, category, direction,\n       round(sum(amount)) as amount\nfrom game.trade\nwhere movement_type <> 'trade'\ngroup by all\norder by week, amount desc;"
   },
   {
-    "title": "Where the money went: expenses by type per week",
-    "sql": "select date_trunc('week', day) as week, type, direction, round(sum(amount)) as amount\nfrom game.expenses\ngroup by all\norder by week, amount desc;"
+    "title": "Bonds: what I borrowed and the interest I paid, per day",
+    "sql": "select day, bonds_sold, bond_interest_paid, liabilities\nfrom game.company_profile\nwhere bonds_sold > 0 or bond_interest_paid > 0\norder by day;"
   },
   {
-    "title": "Upgrades finished per kind of building",
-    "sql": "select bt.building_type_name, count(*) as upgrades, max(u.level) as highest_level,\n       min(u.day) as first, max(u.day) as last\nfrom game.building_upgrades u\njoin game.building_types bt using (building_type_id)\ngroup by bt.building_type_name\norder by upgrades desc;"
+    "title": "Employees: salary and how their skills grew",
+    "sql": "select employee_name, role,\n       max(daily_salary)                 as daily_salary,\n       min(day)                          as first_seen,\n       max(day)                          as last_seen,\n       max(skill_cmo) - min(skill_cmo)   as cmo_skill_gain,\n       max(skill_cfo) - min(skill_cfo)   as cfo_skill_gain\nfrom game.employees\ngroup by employee_name, role\norder by daily_salary desc;"
   },
   {
-    "title": "Executives: salary in role, and skill growth",
-    "sql": "select e.executive_name, e.role, e.daily_salary, e.valid_from, e.valid_to,\n       min(d.skill_cfo) as cfo_skill_first, max(d.skill_cfo) as cfo_skill_last\nfrom game.executives e\njoin game.executive_days d\n  on d.executive_id = e.executive_id\n and d.day between e.valid_from and coalesce(e.valid_to, d.day)\ngroup by all\norder by e.valid_from;"
+    "title": "My buildings today, by type and level",
+    "sql": "select building_type_name, count(*) as buildings, max(level) as highest_level\nfrom game.buildings\nwhere day = (select max(day) from game.buildings)\ngroup by building_type_name\norder by buildings desc;"
   },
   {
-    "title": "Resale profit and holding time per product (FIFO lots)",
-    "sql": "select p.product_name,\n       count(*)                       as lots,\n       round(sum(t.matched_qty))      as units,\n       round(sum(t.realised_profit))  as realised_profit,\n       round(median(t.hours_held), 1) as median_hours_held\nfrom reporting.trade_matches t\njoin game.products p on p.product_id = t.product_id\ngroup by p.product_name\norder by realised_profit desc;"
+    "title": "Warehouse value per day, with the biggest item",
+    "sql": "select day,\n       round(sum(total_value))                 as warehouse_value,\n       arg_max(product_id, total_value)        as biggest_product_id\nfrom game.stock\ngroup by day\norder by day;"
+  },
+  {
+    "title": "Warehouse: what I hold now, with product names",
+    "sql": "select p.product_name, s.quality, s.quantity, s.unit_cost, s.total_value\nfrom game.stock s\njoin game.products p using (product_id)\nwhere s.day = (select max(day) from game.stock)\norder by s.total_value desc;"
   },
   {
     "title": "Does the ledger match the game's own statements?",
     "sql": "-- every difference should be 0\nselect day, diff_retail, diff_customers, diff_suppliers,\n       diff_salaries_vs_income_statement, diff_interest_vs_income_statement\nfrom reporting.reconciliation_checks\norder by day desc;"
   },
   {
-    "title": "My rank among all active companies, by day (calendar)",
-    "sql": "select c.day, c.rank, k.realm_active_companies,\n       round(100.0 * c.rank / k.realm_active_companies, 1) as top_pct, k.economy_phase\nfrom game.company_days c\njoin game.calendar k using (day)\norder by c.day"
-  },
-  {
-    "title": "Who did I trade with most? (partners, from transactions)",
-    "sql": "select partner_name,\n       count(*) as contracts,\n       round(sum(amount) filter (where direction = 'buy'))  as bought_from,\n       round(sum(amount) filter (where direction = 'sell')) as sold_to,\n       round(sum(profit)) as profit\nfrom game.transactions\nwhere channel = 'contract'\ngroup by partner_name\norder by coalesce(sold_to, 0) + coalesce(bought_from, 0) desc\nlimit 20;"
-  },
-  {
-    "title": "Cheapest supplier per product and quality",
-    "sql": "select product_name, quality, partner_name,\n       round(sum(amount) / sum(quantity), 2) as avg_price, count(*) as deals\nfrom game.transactions\nwhere channel = 'contract' and direction = 'buy'\ngroup by all\nqualify rank() over (partition by product_name, quality order by avg_price) = 1\norder by product_name, quality;"
+    "title": "Resale profit and holding time per product (FIFO lots)",
+    "sql": "select p.product_name,\n       count(*)                       as lots,\n       round(sum(t.matched_qty))      as units,\n       round(sum(t.realised_profit))  as realised_profit,\n       round(median(t.hours_held), 1) as median_hours_held\nfrom reporting.trade_matches t\njoin game.products p using (product_id)\ngroup by p.product_name\norder by realised_profit desc;"
   }
 ]

@@ -39,7 +39,6 @@ JSON_FILES = {
     "simcotools_company.json": "simcotools_company",
     "simcotools_phases.json": "simcotools_phases",
     "simcotools_realm_days.json": "simcotools_realm_days",
-    "simcotools_building_counts.json": "simcotools_building_counts",
 }
 DATE_DIR = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 

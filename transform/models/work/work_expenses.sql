@@ -15,6 +15,6 @@ select
     end                                       as type,
     m.direction, m.amount,
     m.product_id, p.product_name, m.executive_name, m.description
-from {{ ref('game_money_movements') }} m
+from {{ ref('game_trade') }} m
 left join {{ ref('game_products') }} p on p.product_id = m.product_id
 where m.movement_type = 'expense'

@@ -44,7 +44,7 @@ result.error
 
 ## Tables
 
-Start with **game**: 17 tables where one row is one thing (one company, one deal, one day), every column is explained and every id joins by the same name (`product_id` → `products.product_id`). **reporting** holds ready-made answers built on them. Open a table to see its columns and three sample rows; click its name to query it.
+Start with **game**: 7 tables where one row is one thing (one company, one money movement, one day), every column is explained and every id joins by the same name (`product_id` → `products.product_id`). **reporting** holds ready-made answers built on them. Open a table to see its columns and three sample rows; click its name to query it.
 
 ```js
 schemaBrowser(manifest, ed)

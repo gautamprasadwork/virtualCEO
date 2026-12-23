@@ -1,6 +1,7 @@
-{{ config(alias='money_movements', materialized='table') }}
--- Grain: one ledger line. The ONE place the ledger is typed, signed and classified;
--- transactions, production_runs, expenses, bonds, bond_payments and building_upgrades are views over it.
+{{ config(alias='trade', materialized='table') }}
+-- Grain: one money movement (one ledger line): every buy, sell, production run, salary, fee,
+-- bond sale, interest payment and construction payment. movement_type says which; channel says
+-- where goods were traded (store, contract, exchange). Partner and product names are included.
 -- Money is stored positive with a direction, as exact decimals.
 with l as (select * from {{ ref('clean_ledger_entries') }})
 select
@@ -31,7 +32,9 @@ select
     abs(l.amount)::decimal(18, 2)                           as amount,
     case when nullif(l.partner_name, '') is not null
          then ('0x' || substr(md5(lower(trim(l.partner_name))), 1, 12))::bigint end as partner_id,
+    c.company_name                                          as partner_name,
     l.resource_id                                           as product_id,
+    p.product_name,
     l.quality,
     case when l.category = 'sales' then l.amount / nullif(l.unit_price, 0)
          else l.quantity end::decimal(24, 8)                as quantity,
@@ -40,7 +43,10 @@ select
         when l.category = 'sales' then l.unit_cogs
         when l.game_profit is not null and l.quantity > 0 then (abs(l.amount) - l.game_profit) / l.quantity
     end::decimal(24, 8)                                     as unit_cost,
-    l.game_profit::decimal(18, 2)                           as game_profit,
+    case
+        when l.category = 'sales' then l.amount - l.unit_cogs * (l.amount / nullif(l.unit_price, 0))
+        when l.game_profit is not null then l.game_profit
+    end::decimal(18, 2)                                     as profit,
     l.building_kind_id                                      as building_type_id,
     l.building_name,
     l.building_level,
@@ -54,3 +60,7 @@ select
     l.description,
     l.is_open_period                                        as is_open_day
 from l
+left join {{ ref('game_companies') }} c
+  on c.company_id = case when nullif(l.partner_name, '') is not null
+                         then ('0x' || substr(md5(lower(trim(l.partner_name))), 1, 12))::bigint end
+left join {{ ref('lookup_products') }} p on p.product_id = l.resource_id

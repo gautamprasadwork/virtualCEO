@@ -10,7 +10,7 @@ select
     case when m.direction = 'sell' then (m.amount - m.unit_cost * m.quantity)::decimal(18, 2) end as profit,
     case when m.channel = 'store' then m.building_type_id end as store_type_id,
     case when m.channel = 'store' then m.building_name end    as store_name
-from {{ ref('game_money_movements') }} m
+from {{ ref('game_trade') }} m
 left join {{ ref('game_companies') }} c on c.company_id = m.partner_id
 left join {{ ref('game_products') }} p on p.product_id = m.product_id
 where m.movement_type = 'trade'

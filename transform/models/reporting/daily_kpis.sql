@@ -9,10 +9,10 @@ with trade as (
         sum(amount) filter (where channel = 'store')                           as retail_revenue,
         sum(quantity) filter (where channel = 'store')                         as retail_units,
         sum(profit) filter (where channel = 'store')                           as retail_gross_profit
-    from {{ ref('game_transactions') }} group by 1
+    from {{ ref('work_transactions') }} group by 1
 ), partners as (
     select day, partner_id, sum(amount) v
-    from {{ ref('game_transactions') }} where channel = 'contract' group by all
+    from {{ ref('work_transactions') }} where channel = 'contract' group by all
 ), conc as (
     select day,
         sum(v) filter (where rk <= 3) / nullif(sum(v), 0) as top3_partner_share,
@@ -20,12 +20,12 @@ with trade as (
     from (select *, row_number() over (partition by day order by v desc) rk from partners)
     group by 1
 ), interest as (
-    select day, sum(amount) as interest_paid from {{ ref('game_bond_payments') }} group by 1
+    select day, sum(amount) as interest_paid from {{ ref('work_bond_payments') }} group by 1
 )
 select
-    c.day,
-    c.economy_phase,
-    c.realm_active_companies,
+    d.day,
+    d.economy_phase,
+    d.realm_active_companies,
     d.rank                                        as company_rank,
     lag(d.rank) over w - d.rank                   as rank_gain,
     d.company_value,
@@ -47,9 +47,8 @@ select
     t.retail_gross_profit / nullif(t.retail_revenue, 0) as retail_margin,
     k.top3_partner_share, k.active_partners,
     i.interest_paid / nullif(d.net_profit, 0)     as interest_to_profit
-from {{ ref('game_calendar') }} c
-left join {{ ref('game_company_days') }} d on d.day = c.day
-left join trade t on t.day = c.day
-left join conc k on k.day = c.day
-left join interest i on i.day = c.day
-window w as (order by c.day)
+from {{ ref('game_company_profile') }} d
+left join trade t on t.day = d.day
+left join conc k on k.day = d.day
+left join interest i on i.day = d.day
+window w as (order by d.day)

@@ -13,12 +13,10 @@ import os
 
 import duckdb
 
-SCHEMAS = ["game", "reporting", "clean", "lookup"]   # game first: the public model. raw keeps whole file text; use the .duckdb download for it
-ADVANCED = {"clean", "lookup"}
-# Reading order for the public model (reference -> events -> state); anything else follows alphabetically.
-ORDER = ["companies", "products", "product_inputs", "building_types", "calendar", "transactions", "production_runs", "expenses",
-         "bonds", "bond_payments", "building_upgrades", "money_movements", "company_days", "warehouse_days",
-         "executives", "executive_days", "buildings", "building_counts"]
+SCHEMAS = ["game", "reporting"]   # the public model (7 tables) and the saved reports; internal layers stay in the .duckdb download
+ADVANCED = set()
+# Reading order for the public model; anything else follows alphabetically.
+ORDER = ["companies", "company_profile", "employees", "buildings", "stock", "trade", "products"]
 # Columns that mean the same everywhere get the same description when a table does not set its own.
 COMMON = {
     "transaction_id": "The game's ledger id.", "time": "When it happened (exact timestamp).",
@@ -28,8 +26,9 @@ COMMON = {
     "product_name": "Product name.", "quality": "Quality level.", "quantity": "Units.", "unit_price": "Price per unit.",
     "amount": "Money, always positive (see direction).", "direction": "buy/sell for trades, in/out otherwise.",
     "interest_rate_pct_per_day": "Bond interest in % per day.", "building_name": "Building name as shown in the game.",
-    "building_type_id": "Kind of building; joins building_types.building_type_id.", "description": "The game's own text.",
-    "executive_id": "Executive; joins executives.executive_id.", "executive_name": "Executive's name.", "role": "Role.",
+    "building_type_id": "Kind of building (the game's code, Xmas market = 50).", "description": "The game's own text.",
+    "company_id": "Company; joins companies.company_id.", "employee_id": "Employee; joins employees.employee_id.",
+    "employee_name": "Employee's name.", "role": "Role.",
 }
 
 

@@ -14,18 +14,20 @@ seeds:
   virtualceo:
     +schema: lookup
     lookup_transaction_types: {+alias: transaction_types}
-    # the game catalogue is published as-is: these seeds ARE the game tables (no copy)
-    game_products: {+schema: game, +alias: products}
-    game_product_inputs: {+schema: game, +alias: product_inputs}
-    game_building_types: {+schema: game, +alias: building_types}
+    # the game catalogue (refreshed by pipeline/extract_catalogue.mjs); game.products combines them
+    lookup_products: {+alias: products}
+    lookup_product_inputs: {+alias: product_inputs}
+    lookup_building_types: {+alias: building_types}
 
 # Layers (schemas in the database):
 #   raw       - files as collected (loaded by pipeline/load_raw.py, not dbt)
 #   clean     - typed and de-duplicated views over raw
-#   lookup    - transaction types (a seed kept in the repo)
-#   game      - the public data model, one row = one thing; the catalogue tables are seeds
-#               (money_movements stores every ledger line once; six event tables are views over it)
-#   reporting - dashboard-ready answers built on game
+#   lookup    - reference lists kept in the repo (seeds): transaction types, the game catalogue
+#   game      - the PUBLIC data model: 7 tables, one row = one thing
+#               companies, company_profile, employees, buildings, stock, trade, products
+#   work      - internal views over game.trade (transactions, production runs, bonds, ...) used
+#               by the reports and the website; not published
+#   reporting - saved queries (views) answering dashboard questions
 models:
   virtualceo:
     clean:
@@ -34,6 +36,9 @@ models:
     game:
       +schema: game
       +materialized: table
+    work:
+      +schema: work
+      +materialized: view
     reporting:
       +schema: reporting
-      +materialized: table
+      +materialized: view

@@ -4,7 +4,7 @@
 with moves as (
     select time, product_id, quality, case direction when 'buy' then 'in' else 'out' end dir,
            quantity qty, unit_price px, transaction_id
-    from {{ ref('game_transactions') }}
+    from {{ ref('work_transactions') }}
     where quantity > 0 and quality is not null
 ), cum as (
     select *, sum(qty) over (partition by product_id, quality, dir order by time, transaction_id

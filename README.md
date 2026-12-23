@@ -30,7 +30,7 @@ flowchart LR
 | `raw` | Python + DuckDB | Full refresh from all raw folders (idempotent); every file also kept as text with its SHA-256 (`raw.file_log`) |
 | `clean` | dbt (views) | Typing, de-duplication (the ledger arrives with overlapping rows), parsing partner/product/side from free text and JSON, assigning each transaction to its **report day** with an as-of join |
 | `lookup` | dbt seeds | The game catalogue (151 products, 345 recipe lines, 54 building types) taken once from the game's public static files, plus transaction types |
-| `game` | dbt | The public model: 21 readable tables. Every ledger line is stored once in `money_movements`; six event tables are views over it |
+| `game` | dbt | The public model: 7 tables (companies, company_profile, employees, buildings, stock, trade, products) |
 | `reporting` | dbt | Built on `game`: daily KPIs, partner summary, supplier prices, retail by quality, buy→sell trade matching (FIFO), reconciliation |
 | Quality | dbt tests | Uniqueness, not-null, referential integrity, accepted values, plus 3 business checks (below) |
 | Serve | Observable Framework (DuckDB-WASM in the browser), GitHub Pages | Static, always-on site with date-range filters; no server to sleep or pay for |
@@ -38,7 +38,7 @@ flowchart LR
 ## Data quality: the numbers tie out
 
 - **Ledger ↔ cash-flow statement.** For every closed game day, ledger totals per category must equal the game's own cash-flow lines (retail, customers, suppliers, exchange, executives, interest) to the dollar, and salaries and interest must equal the income statement.
-- **Every ledger line counted once.** Each line lands in exactly one of the six event tables, and every amount is stored positive with a direction.
+- **Every ledger line counted once.** Each line in `trade` has exactly one movement type, and every amount is stored positive with a direction.
 - **Balance sheet ↔ company value.** Assets minus liabilities must equal the reported company value.
 - **Game ↔ simcotools.** The game's own company value and the public value from simcotools.com agree on every day both have.
 - **No unknown items.** Every traded item must map to the resource dimension, so a game update can't silently drop rows.
@@ -52,25 +52,26 @@ Four layers, each a schema in one DuckDB file. Visitors only need **`game`**: on
 every column described, ids join by the same name.
 
 ```
-raw        files exactly as collected (+ file_log with SHA-256)
+raw        files exactly as collected (+ file_log with SHA-256 checksums)
 clean      the same tables, typed and de-duplicated
-
-game       reference:  companies · products · product_inputs (recipes) · building_types · calendar
-           events:     money_movements (every ledger line, stored once)
-                         ├─ transactions       (store, contract and exchange buys/sells; cost and profit)
-                         ├─ production_runs    ├─ expenses       ├─ building_upgrades
-                         └─ bonds · bond_payments
-           state:      company_days · warehouse_days · executives (role periods) · executive_days · buildings
-           public:     market_days (exchange prices per product+quality) · economy_phases · realm_days ·
-                       building_counts   (from simcotools.com)
-
-reporting  daily_kpis · retail_by_quality · partner_summary · supplier_prices ·
-           trade_matches (FIFO buy→sell) · reconciliation_checks
-lookup     game catalogue kept in the repo (dbt seeds): products, recipes, building types.
+lookup     game catalogue kept in the repo (dbt seeds): products, recipes, building types, ledger types.
            Refresh with `node pipeline/extract_catalogue.mjs <index.js> <en.json>` (the game's public static files)
+
+game       the public model: 7 tables
+           companies        one company: you and every partner (role: supplier, customer, both, bond holder)
+           company_profile  your company on one day: value, rank, level, finances, cash flow, bonds,
+                            construction, overhead, speed bonuses, employee/building/stock totals, the economy
+           employees        one employee on one day: role, salary, skills
+           buildings        one of your buildings on one day: type, level, what it is doing or selling
+           stock            one product+quality in the warehouse on one day: quantity, unit cost, total value
+           trade            one money movement: every buy, sell, production run, salary, fee, bond, construction
+           products         one product: details, recipe (a list), where it is made and sold
+
+work       internal views over game.trade (transactions, production_runs, expenses, bonds, ...)
+reporting  saved queries: daily_kpis · trade_matches (FIFO buy→sell) · reconciliation_checks
 ```
 
-Design rules: each fact is stored once (cost, profit and names are calculated in views); money is
+Design rules: few wide tables, one row = one thing; names are included so most questions need no join; money is
 positive with a `direction`; partner ids are a hash of the name, so they never change; exact decimals.
 
 Example query:
@@ -78,7 +79,7 @@ Example query:
 ```sql
 -- which product and quality earned the most in my stores between two dates
 select product_name, quality, round(sum(quantity)) as units, round(sum(profit)) as profit
-from game.transactions
+from game.trade
 where channel = 'store' and day between date '2026-12-10' and date '2026-12-12'
 group by product_name, quality
 order by profit desc;

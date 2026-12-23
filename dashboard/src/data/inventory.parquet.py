@@ -4,6 +4,6 @@ from export import emit
 
 emit("""
 select s.day as snapshot_date, s.product_id as resource_id, p.product_name as resource_name, p.sector,
-       s.quality, s.quantity, s.total_cost as cost_value, s.total_cost / nullif(s.quantity, 0) as unit_cost
-from game.warehouse_days s left join game.products p using (product_id)
+       s.quality, s.quantity, s.total_value as cost_value, s.unit_cost
+from game.stock s left join game.products p using (product_id)
 """)

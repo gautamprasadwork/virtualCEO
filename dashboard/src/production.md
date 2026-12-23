@@ -6,7 +6,6 @@ title: Production & buildings
 import {rows, usd, usdShort, num, day, dateAxis, moneyAxis, MONEY_MARGIN, productBars, productCell, shortDate, dataTable, pickable, drillHeader} from "./components/util.js";
 import {filterBar, applyFilters, filterLabel, byGrain, perGrain, grainTip} from "./components/filters.js";
 const prodAll = rows(await FileAttachment("data/production.parquet").parquet());
-const realmBuildings = rows(await FileAttachment("data/building_counts.parquet").parquet());
 const buildAll = rows(await FileAttachment("data/construction.parquet").parquet());
 // construction spend per day comes from the income statement (the ledger only logs the finished job)
 const buildCost = rows(await FileAttachment("data/kpi_daily.parquet").parquet())
@@ -114,17 +113,6 @@ nowBuildings.length
       header: {building_name: "Building", building_category: "Type", level: "Level", is_busy: "Busy", busy_with: "Working on", busy_until: "Until", selling_product: "Selling", selling_units: "Units", selling_price: "Price"},
       format: {busy_until: shortDate, selling_price: usd, selling_units: num}, sort: "level", reverse: true})
   : html`<p class="hint">No building list yet. It comes from simcotools.com with the daily build.</p>`
-```
-
-## How crowded each business is
-
-How many buildings of each type exist in the whole realm (public counts from simcotools.com, latest day) and how many are yours. A large count means many competitors selling or making the same thing.
-
-```js
-dataTable(realmBuildings, {filename: "buildings-in-realm",
-  columns: ["building_name", "buildings_in_realm", "share", "yours"],
-  header: {building_name: "Building", buildings_in_realm: "In the realm", share: "Share of all buildings", yours: "Yours"},
-  format: {buildings_in_realm: num, share: (v) => d3.format(".1%")(v), yours: num}, sort: "buildings_in_realm", reverse: true, rows: 12})
 ```
 
 ## Product catalogue

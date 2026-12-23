@@ -13,9 +13,12 @@ with public as (
     from {{ ref('clean_buildings') }}
 )
 select
+    (select max(company_id) from {{ ref('clean_company_profile') }}) as company_id,
     coalesce(g.day, p.day)                                   as day,
     coalesce(g.building_id, p.building_id)                   as building_id,
     coalesce(p.building_type_id, g.building_type_id)         as building_type_id,
+    bt.building_type_name,
+    bt.category                                              as building_category,
     coalesce(g.building_name, bt.building_type_name)         as building_name,
     coalesce(g.level, p.level)                               as level,
     g.busy_with is not null                                  as is_busy,
@@ -26,4 +29,4 @@ select
     g.selling_price
 from public p
 full join game g on g.day = p.day and g.building_id = p.building_id
-left join {{ ref('game_building_types') }} bt on bt.building_type_id = coalesce(p.building_type_id, g.building_type_id)
+left join {{ ref('lookup_building_types') }} bt on bt.building_type_id = coalesce(p.building_type_id, g.building_type_id)

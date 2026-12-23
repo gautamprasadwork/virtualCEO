@@ -9,7 +9,7 @@ with g as (
         count(*) deals, sum(quantity) units,
         sum(amount) / nullif(sum(quantity), 0) as avg_unit_price,
         min(unit_price) as best_unit_price, max(time) as last_bought
-    from game.transactions where channel = 'contract' and direction = 'buy'
+    from work.transactions where channel = 'contract' and direction = 'buy'
     group by all
 )
 select g.*, g.product_name as resource_name, p.sector,

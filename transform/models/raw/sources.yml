@@ -34,5 +34,3 @@ sources:
         description: Economy phase periods of the realm from simcotools.com.
       - name: simcotools_realm_days
         description: One row per realm day from simcotools.com (active companies, total value, phase).
-      - name: simcotools_building_counts
-        description: Number of buildings of each type in the realm on each fetch day, from simcotools.com.

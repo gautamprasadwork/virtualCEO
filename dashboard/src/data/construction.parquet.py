@@ -4,5 +4,5 @@ from export import emit
 
 emit("""
 select transaction_id, time as ts, day as report_day, building_name, level as building_level, description
-from game.building_upgrades
+from work.building_upgrades
 """)

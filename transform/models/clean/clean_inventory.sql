@@ -13,4 +13,4 @@ select
     w.cost_management::double as cost_management,
     w.cost_3rd_party::double as cost_purchased
 from {{ source('raw','inventory') }} w
-left join {{ ref('game_products') }} r on lower(r.product_name) = lower(w.resource)
+left join {{ ref('lookup_products') }} r on lower(r.product_name) = lower(w.resource)

@@ -1,12 +1,11 @@
 """Fetch public company and realm data from the simcotools API (https://simcotools.com/docs).
 
-Five requests, once a day (the API allows 2 per second; we wait 0.6 s between them):
+Four requests, once a day (the API allows 2 per second; we wait 0.6 s between them):
   simcotools_company_history.json  daily value, rank, workers, bonds sold  (replaces the game's past-finances)
   simcotools_company.json          today's level, rating, admin overhead and building list
                                    (replaces the game's admin-overhead; fills the building list every day)
   simcotools_phases.json           economy phase periods (to know the phase of the day that is still open)
   simcotools_realm_days.json       one row per realm day: active companies, total value, buildings, phase
-  simcotools_building_counts.json  how many of each building type exist in the realm today
 
 Only days not saved yet are written (plus 2 days of overlap; the newest copy wins downstream).
 Files go to data/raw/<today UTC>/ and are committed by the daily build, like the collector's.
@@ -127,11 +126,6 @@ def main() -> int:
         "total_buildings": r.get("totalBuildings"), "phase": r.get("phase"), "fetched_at": fetched_at,
     } for r in s.get("summaries", [])]
 
-    b = get("/stats/buildings?page_size=100")
-    files["simcotools_building_counts.json"] = [{
-        "day": today.isoformat(), "building_type_id": int(r["id"]), "count": r.get("count"), "fetched_at": fetched_at,
-    } for r in b.get("buildings", [])]
-
     out.mkdir(parents=True, exist_ok=True)
     for name, rows in files.items():
         # a second run on the same day keeps the rows it does not replace
@@ -141,7 +135,7 @@ def main() -> int:
         rows = [r for r in old if key(r) not in new_keys] + rows
         (out / name).write_text(json.dumps(rows, ensure_ascii=False, separators=(",", ":")))
         print(f"{name:<36} {len(rows):>5} rows")
-    print(f"5 requests, files in {out}")
+    print(f"4 requests, files in {out}")
     return 0
 
 

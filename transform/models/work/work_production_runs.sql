@@ -6,7 +6,7 @@ select
     m.building_name,
     m.product_id, p.product_name, m.quality, m.quantity,
     m.unit_price as unit_cost, m.amount, m.direction, m.description
-from {{ ref('game_money_movements') }} m
+from {{ ref('game_trade') }} m
 left join {{ ref('game_products') }} p on p.product_id = m.product_id
-left join {{ ref('game_building_types') }} bt on bt.building_type_name = m.building_name
+left join {{ ref('lookup_building_types') }} bt on bt.building_type_name = m.building_name
 where m.movement_type = 'production'
