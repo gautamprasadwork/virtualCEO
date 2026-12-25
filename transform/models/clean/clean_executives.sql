@@ -1,6 +1,6 @@
 {{ config(alias='executives') }}
 select
-    _file_date as snapshot_date,
+    r.game_day as snapshot_date,   -- game day the collector ran in
     (payload->>'id')::bigint as executive_id,
     payload->>'name' as executive_name,
     (payload->>'age')::integer as age,
@@ -12,4 +12,5 @@ select
     case payload->>'position' when 'o' then 'COO' when 'f' then 'CFO'
          when 'm' then 'CMO' when 't' then 'CTO' else 'Staff' end as role,
     (payload->>'start')::timestamp as role_start
-from {{ source('raw','executives') }}
+from {{ source('raw','executives') }} e
+join {{ ref('clean_collector_runs') }} r on r.file_date = e._file_date and r.is_kept

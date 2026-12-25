@@ -1,8 +1,9 @@
 {{ config(alias='company_profile') }}
--- One row per collection day: company settings and progress that the game does not keep history of.
+-- One row per game day the collector ran in: company settings and progress that the game does not keep history of.
+-- snapshot_date = the game day of collected_at (see clean_collector_runs).
 -- Level/XP/economy fields are collected from collector v0.3.0 on (earlier days are null).
 select
-    _file_date as snapshot_date,
+    r.game_day as snapshot_date,
     (payload->>'company_id')::bigint            as company_id,
     payload->>'company'                         as company_name,
     (payload->>'admin_overhead_base')::double - 1 as admin_overhead_base,
@@ -20,4 +21,5 @@ select
     try_cast(payload->>'max_buildings' as integer)      as max_buildings,
     try_cast(payload->>'cash_now' as double)            as cash_at_collection,
     (payload->>'collected_at')::timestamptz             as collected_at
-from {{ source('raw','company_profile') }}
+from {{ source('raw','company_profile') }} c
+join {{ ref('clean_collector_runs') }} r on r.file_date = c._file_date and r.is_kept

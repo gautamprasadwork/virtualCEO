@@ -36,7 +36,9 @@ f, setPick(null);
 ```js
 const k = applyFilters(kpiAll, {from: f.from, to: f.to});
 const last = k.at(-1) ?? {};
-const snapDates = [...new Set(inv.map((d) => d.snapshot_date))].filter((d) => d <= iso(f.to)).sort();
+// "To" on the last closed day also takes today's snapshot (the open game day the collector ran in)
+const snapTo = iso(f.to) >= iso(kpiAll.at(-1)?.report_day) ? "9999-12-31" : iso(f.to);
+const snapDates = [...new Set(inv.map((d) => d.snapshot_date))].filter((d) => d <= snapTo).sort();
 const invLast = applyFilters(inv.filter((d) => d.snapshot_date === snapDates.at(-1)), f, {day: null});
 const costs = applyFilters(ledger, {from: f.from, to: f.to}).filter((d) =>
   ["executive salaries", "executive training", "executive poaching", "interest", "fees", "taxes"].includes(d.category));

@@ -6,12 +6,15 @@
 --   people & assets: employees, daily salaries, buildings, warehouse value (totals of the detail tables)
 --   bonds & construction: bonds sold, interest paid, construction spend
 --   the economy: phase and the size of the whole realm (simcotools.com)
+-- Snapshot columns (level, XP, bonuses, employees, buildings, warehouse) are filed under the game day
+-- the collector ran in; a game day ends when the game closes its books (~01:10 UTC).
 -- Value, rank and admin overhead come from the game when collected, else from simcotools
 -- (rank in the game's numbering: simcotools counts one higher).
 with me as (select max(company_id) id from {{ ref('clean_company_profile') }}),
 bounds as (
     select least(min(report_day), (select min(report_day) from {{ ref('clean_report_days') }})) lo,
-           greatest(max(report_day), (select max(report_day) from {{ ref('clean_report_days') }})) hi
+           greatest(max(report_day), (select max(report_day) from {{ ref('clean_report_days') }}),
+                    (select max(snapshot_date) from {{ ref('clean_company_profile') }})) hi
     from {{ ref('clean_ledger_entries') }}
 ),
 days as (select d::date as day from bounds, range(bounds.lo, bounds.hi + interval 1 day, interval 1 day) t(d)),
@@ -19,7 +22,21 @@ emp as (select day, count(*) as employees, sum(daily_salary) as employees_daily_
         from {{ ref('game_employees') }} group by 1),
 bld as (select day, count(*) as buildings from {{ ref('game_buildings') }} group by 1),
 stk as (select day, sum(total_value) as warehouse_value from {{ ref('game_stock') }} group by 1),
-bond as (select day, sum(amount) as bonds_sold from {{ ref('game_trade') }} where movement_type = 'bond_sale' group by 1)
+bond as (select day, sum(amount) as bonds_sold from {{ ref('game_trade') }} where movement_type = 'bond_sale' group by 1),
+-- the economy phase of a game day = the phase when its books closed; for the open day, the phase now
+phase_at as (
+    select d.day,
+           case when d.day > (select max(report_day) from {{ ref('clean_report_days') }}) then current_timestamp
+                else coalesce((select max(rd.snapshot_ts) from {{ ref('clean_report_days') }} rd where rd.report_day = d.day),
+                              timezone('UTC', d.day::timestamp + interval 70 minute)) end as ts
+    from days d
+),
+phase as (
+    select pa.day, arg_max(sp.economy_phase, sp.starts_at) as economy_phase
+    from phase_at pa
+    join {{ ref('clean_simcotools_phases') }} sp on pa.ts >= sp.starts_at and pa.ts < sp.ends_at
+    group by 1
+)
 select
     (select id from me)                               as company_id,
     c.day,
@@ -62,10 +79,9 @@ select
     emp.employees_daily_salary::decimal(18, 2)        as employees_daily_salary,
     bld.buildings,
     stk.warehouse_value::decimal(18, 2)               as warehouse_value,
-    -- the economy (simcotools.com when the game's own phase was not collected)
-    coalesce(p.economy_phase, r.economy_phase,
-             (select max(sp.economy_phase) from {{ ref('clean_simcotools_phases') }} sp
-              where c.day::timestamptz >= sp.starts_at and c.day::timestamptz < sp.ends_at)) as economy_phase,
+    -- the economy: simcotools' phase periods at the close of the day; if they don't cover it yet,
+    -- the game's own phase seen by the collector that day, then simcotools' realm-day summary
+    coalesce(ph.economy_phase, p.economy_phase, r.economy_phase) as economy_phase,
     r.active_companies                                as realm_active_companies,
     r.companies_value::decimal(20, 2)                 as realm_companies_value,
     r.total_buildings                                 as realm_buildings
@@ -78,6 +94,7 @@ left join {{ ref('clean_company_profile') }} p on p.snapshot_date = c.day
 left join {{ ref('clean_simcotools_company_history') }} s on s.day = c.day
 left join {{ ref('clean_simcotools_company') }} sc on sc.day = c.day
 left join {{ ref('clean_simcotools_realm_days') }} r on r.day = c.day
+left join phase ph on ph.day = c.day
 left join emp on emp.day = c.day
 left join bld on bld.day = c.day
 left join stk on stk.day = c.day

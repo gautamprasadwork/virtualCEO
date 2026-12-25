@@ -25,17 +25,24 @@ models:
   - name: clean_cash_flow_statement
     description: Daily cash flow (money in and out by source), numbers typed.
   - name: clean_inventory
-    description: Warehouse stock per product and quality with cost breakdown, per collection day.
+    description: Warehouse stock per product and quality with cost breakdown, per game day the collector ran in.
   - name: clean_company_history
     description: Company value, rank and asset breakdown per day (from the game's history).
   - name: clean_company_profile
-    description: Company settings, level, XP, rank, credit rating and economy phase per collection day.
+    description: Company settings, level, XP, rank, credit rating and economy phase per game day the collector ran in.
   - name: clean_executives
-    description: The management team per collection day; skills, salary, role.
+    description: The management team per game day the collector ran in; skills, salary, role.
   - name: clean_buildings
-    description: Buildings per collection day with level and what they were doing.
+    description: Buildings per game day the collector ran in, with level and what they were doing.
   - name: clean_report_days
     description: One row per daily statement, with the time window it covers.
+  - name: clean_collector_runs
+    description: >
+      One row per collector upload folder: when it ran and the game day it ran in. Snapshots are filed
+      under that game day; if the collector ran twice in one game day only the later upload is kept.
+    columns:
+      - {name: file_date, tests: [unique, not_null]}
+      - {name: game_day, tests: [not_null]}
 
   # ---------------- game: the public data model, 7 tables (one row = one thing) ----------------
   - name: game_companies
@@ -94,17 +101,17 @@ models:
       - {name: buildings, description: "Number of buildings you own that day (from 21 Dec); detail in buildings."}
       - {name: warehouse_value, description: "Value of the warehouse stock that day; detail in stock. Goods in shops are not included."}
       - name: economy_phase
-        description: "recession, normal or boom: the game's own value when collected, else simcotools.com."
+        description: "recession, normal or boom when the day's books closed (simcotools.com phase periods); the open day shows the phase now. Falls back to the game's own phase seen by the collector."
         tests: [{accepted_values: {values: [recession, normal, boom]}}]
       - {name: realm_active_companies, description: "Companies active in the realm that day (your rank is out of these)."}
       - {name: realm_companies_value, description: "Value of all companies in the realm together."}
       - {name: realm_buildings, description: "Buildings in the whole realm."}
 
   - name: game_employees
-    description: "One row = one employee (executive) of your company on one collection day: role, daily salary, age and skills."
+    description: "One row = one employee (executive) of your company on one game day the collector ran in: role, daily salary, age and skills."
     columns:
       - {name: company_id, description: "Your company; joins companies.company_id.", tests: [not_null]}
-      - {name: day, description: "Collection day.", tests: [not_null]}
+      - {name: day, description: "Game day the collector ran in.", tests: [not_null]}
       - {name: employee_id, description: "The game's id for the executive.", tests: [not_null]}
       - {name: employee_name, description: "Name."}
       - {name: role, description: "COO, CFO, CMO, CTO, or empty when not in a role."}
@@ -118,9 +125,9 @@ models:
 
   - name: game_buildings
     description: >
-      One row = one of your buildings on one day. The list, type and level come from simcotools.com
-      every day (from 21 Dec 2026); busy and selling details come from the collector on days you opened
-      your company page in the game (empty otherwise).
+      One row = one of your buildings on one game day. On days the collector ran, the list and what each
+      building was doing come from the game; on other days the list, type and level come from
+      simcotools.com (daily from 21 Dec 2026) and busy/selling are empty.
     columns:
       - {name: company_id, description: "Your company; joins companies.company_id.", tests: [not_null]}
       - {name: day, description: "Day.", tests: [not_null]}
@@ -132,7 +139,7 @@ models:
       - {name: building_category, description: "production, sales, seasonal, research and so on."}
       - {name: building_name, description: "Name you gave it in the game, else the type name."}
       - {name: level, description: "Level that day."}
-      - {name: is_busy, description: "Working at collection time."}
+      - {name: is_busy, description: "Working when the collector ran."}
       - {name: busy_with, description: "What the building is doing."}
       - {name: busy_until, description: "When the current job ends."}
       - {name: selling_product_id, description: "Product a shop is selling; joins products.product_id."}
@@ -141,12 +148,12 @@ models:
 
   - name: game_stock
     description: >
-      One row = one product at one quality in your warehouse when the collector ran (in the morning,
-      after the game day closed). Goods placed in your shops are NOT in the warehouse, so this is less
+      One row = one product at one quality in your warehouse when the collector ran, filed under the
+      game day it ran in. Goods placed in your shops are NOT in the warehouse, so this is less
       than the balance sheet's stock (company_profile.stock_at_cost), often much less.
     columns:
       - {name: company_id, description: "Your company; joins companies.company_id.", tests: [not_null]}
-      - {name: day, description: "Snapshot day.", tests: [not_null]}
+      - {name: day, description: "Game day the collector ran in.", tests: [not_null]}
       - name: product_id
         description: "Product held; joins products.product_id."
         tests: [{relationships: {to: ref('game_products'), field: product_id}}]

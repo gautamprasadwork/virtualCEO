@@ -86,6 +86,17 @@ erDiagram
 `company_profile`, `employees`, `buildings` and `stock` also join to each other on `(company_id, day)`.
 Every row in `trade` is a movement of your company's money, so `trade` has no `company_id`.
 
+## Days
+
+`day` is always the **game day**. The game closes its books once a day at about 02:10 Warsaw time (01:10 UTC)
+and names the day by the date it closes on, so game day 26 Dec runs from 25 Dec 02:10 to 26 Dec 02:10.
+The latest day is still open (`is_open_day`) and fills in after it closes.
+
+- Money (`trade`, statements in `company_profile`) is filed by the time it happened.
+- Snapshots (`employees`, `buildings`, `stock`, and level, XP and bonuses in `company_profile`) are taken when
+  the collector runs and are filed under the game day it ran in. If it runs twice in one game day, the later one is kept.
+- `economy_phase` is the phase when the day's books closed; the open day shows the phase now.
+
 ## Tables
 
 ### `companies`: one row per company
@@ -112,7 +123,7 @@ Key: `company_id` + `day`.
 | Bonds and building | `bonds_sold`, `bond_interest_paid`, `construction_spend` |
 | Bonuses | `admin_overhead_pct` (accounting overhead), `sales_speed_bonus_pct` (game total: base + executives), `production_speed_bonus_pct` |
 | Counts | `workers`, `employees`, `employees_daily_salary`, `buildings`, `warehouse_value` |
-| Economy | `economy_phase`, `realm_active_companies`, `realm_companies_value`, `realm_buildings` |
+| Economy | `economy_phase` (when the day closed), `realm_active_companies`, `realm_companies_value`, `realm_buildings` |
 
 ### `employees`: one row per executive per day
 Key: `day` + `employee_id`.

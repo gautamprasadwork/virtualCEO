@@ -1,11 +1,13 @@
 {{ config(alias='buildings', materialized='table') }}
 -- Grain: one of your buildings on one day.
--- The list, type and level come from simcotools.com every day (from 21 Dec 2026); what the building
--- was doing (busy, selling) comes from the collector on days you opened your company page in the game.
+-- On days the collector ran, everything comes from the game (list, level, busy, selling); on other days
+-- the list, type and level come from simcotools.com (daily from 21 Dec 2026).
 with public as (
     select s.day, (b->>'id')::bigint as building_id, (b->>'kind')::integer as building_type_id,
            (b->>'size')::integer as level
     from {{ ref('clean_simcotools_company') }} s, unnest(from_json(s.buildings, '["json"]')) t(b)
+    -- on days the collector saw your buildings, the game's own list wins (simcotools may be older)
+    where s.day not in (select distinct snapshot_date from {{ ref('clean_buildings') }})
 ), game as (
     select snapshot_date as day, building_id, try_cast(building_code as integer) as building_type_id,
            building_name, level, busy_with, busy_started + to_seconds(busy_seconds) as busy_until,

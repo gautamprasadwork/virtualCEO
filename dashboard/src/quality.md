@@ -23,7 +23,7 @@ Every number on this site is rebuilt daily from raw game exports. Before publish
 
 ## Missing days
 
-${gaps.length ? html`<p><b>${gaps.length}</b> of the ${cover.length} days since the collector started (${cover[0]?.report_day}) are missing something. Money and the statements fill in on the next run (the ledger and the last 30 days of statements are read again); the warehouse and employee snapshots of a missed morning cannot be rebuilt.</p>` : html`<p>Every closed day has all its data.</p>`}
+${gaps.length ? html`<p><b>${gaps.length}</b> of the ${cover.length} days since the collector started (${cover[0]?.report_day}) are missing something. Money and the statements fill in on the next run (the ledger and the last 30 days of statements are read again); the warehouse and employee snapshots of a game day the collector missed cannot be rebuilt.</p>` : html`<p>Every closed day has all its data.</p>`}
 
 ```js
 const yes = (v) => (v ? "yes" : "—");
