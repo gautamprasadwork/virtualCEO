@@ -47,7 +47,10 @@ select
         when l.category = 'sales' then l.amount - l.unit_cogs * (l.amount / nullif(l.unit_price, 0))
         when l.game_profit is not null then l.game_profit
     end::decimal(18, 2)                                     as profit,
-    l.building_kind_id                                      as building_type_id,
+    -- some entries (e.g. "Restaurant reconstruction", luxury <-> economy) name the building but carry no id
+    coalesce(l.building_kind_id,
+             (select bt.building_type_id from {{ ref('lookup_building_types') }} bt
+              where lower(bt.building_type_name) = lower(l.building_name)))  as building_type_id,
     l.building_name,
     l.building_level,
     case
