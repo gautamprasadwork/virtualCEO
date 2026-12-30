@@ -56,11 +56,11 @@ from game.buildings b join numbered n using (building_id)
 where b.day = (select max(day) from game.buildings) order by n.no""")
 
 story = []
-def add(day, title, text):
-    if day: story.append({"day": clean(day), "title": title, "text": text})
-add(first.get("day"), "First day on record", f"Company value {first.get('company_value'):,.0f}, rank #{first.get('rank'):,}." if first else "")
+def add(day, title, text, kind="info"):
+    if day: story.append({"day": clean(day), "title": title, "text": text, "kind": kind})
+add(first.get("day"), "First day on record", f"Value ${first.get('company_value'):,.0f} · rank #{first.get('rank'):,}" if first else "", "start")
 for r in q("""select day, level, lag(level) over (order by day) as prev from game.company_profile where level is not null"""):
-    if r["prev"] is not None and r["level"] > r["prev"]: add(r["day"], f"Reached level {r['level']}", "")
+    if r["prev"] is not None and r["level"] > r["prev"]: add(r["day"], f"Reached level {r['level']}", "", "level")
 for r in q(f"""
 with s as (select t.day, case when t.channel = 'store' then 'Retail · ' || coalesce(p.sold_in, 'stores')
                               when p.sold_in = 'Sales offices' then 'Aerospace wholesale'
@@ -68,12 +68,12 @@ with s as (select t.day, case when t.channel = 'store' then 'Retail · ' || coal
                               else 'Other wholesale' end as line
            from game.trade t left join game.products p using (product_id) where t.direction = 'sell' and t.movement_type = 'trade')
 select line, min(day) as day from s group by 1 having min(day) > (select min(day) from game.company_profile) order by 2"""):
-    add(r["day"], "New business line: " + r["line"], "")
+    add(r["day"], r["line"], "New business line", "line")
 for m in [1e6, 1e7, 2.5e7, 5e7, 1e8, 2.5e8, 1e9]:
     r = one(f"select min(day) as day from {closed} where company_value >= {m}")
-    if r.get("day") and first.get("company_value", 0) < m: add(r["day"], f"Company value passed ${m/1e6:g}M", "")
+    if r.get("day") and first.get("company_value", 0) < m: add(r["day"], f"Value passed ${m/1e6:g}M", "", "value")
 best = one(f"select day, rank from {closed} order by rank limit 1")
-if best: add(best["day"], f"Best rank so far: #{best['rank']:,}", "")
+if best: add(best["day"], f"Best rank #{best['rank']:,}", "", "rank")
 story.sort(key=lambda s: s["day"])
 
 monthly = q(f"""select strftime(day, '%Y-%m') as month, sum(sales) as sales, sum(net_income) as net_income,

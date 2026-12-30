@@ -161,15 +161,11 @@ export function tableCards(manifest, ed) {
         <tbody>${t.sample.map((r) => html`<tr>${r.map((v) => html`<td>${v == null ? "" : String(v).slice(0, 40)}</td>`)}</tr>`)}</tbody></table></div></div>` : ""}
     </details>`;
   };
-  const toggle = html`<button class="csv-button">Collapse all</button>`;
-  const root = html`<div class="schema-browser">${toggle}${groups.map(([schema, title, note]) => {
-    const ts = manifest.tables.filter((t) => t.schema === schema);
-    return ts.length ? html`<h3>${title} <small>${ts.length} · ${note}</small></h3>${ts.map(card)}` : "";
-  })}</div>`;
-  toggle.onclick = () => {
-    const open = toggle.textContent === "Expand all";
-    root.querySelectorAll("details.tcard").forEach((d) => (d.open = open));
-    toggle.textContent = open ? "Collapse all" : "Expand all";
-  };
+  // the whole section folds into one bar; inside, each table folds on its own
+  const root = html`<details class="tables-section" open><summary><b>All 10 tables: columns and sample rows</b> <small>(click to minimise or open)</small></summary>
+    <div class="schema-browser">${groups.map(([schema, title, note]) => {
+      const ts = manifest.tables.filter((t) => t.schema === schema);
+      return ts.length ? html`<h3>${title} <small>${ts.length} · ${note}</small></h3>${ts.map(card)}` : "";
+    })}</div></details>`;
   return root;
 }
