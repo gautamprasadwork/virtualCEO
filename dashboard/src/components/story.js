@@ -1,8 +1,8 @@
-// Shared frame for the five story pages: the takeaway box and the "next page" link.
+// Shared frame for the five pages: the takeaway box and the "next page" link.
 import {html} from "npm:htl";
 
 export const PAGES = [
-  ["./", "Executive summary"], ["./growth", "Growth & profitability"], ["./commercial", "Commercial"],
+  ["./", "Executive summary"], ["./sales", "Sales & trading"], ["./growth", "Growth & profitability"],
   ["./operations", "Operations"], ["./data", "Data & methods"]
 ];
 

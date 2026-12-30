@@ -64,5 +64,5 @@ display(takeaways(I.say.growth));
 }))}</div>
 
 ```js
-display(nextPage(1));
+display(nextPage(2));
 ```

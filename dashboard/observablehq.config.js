@@ -9,8 +9,8 @@ export default {
   style: "style.css",
   pages: [
     {name: "Executive summary", path: "/"},
+    {name: "Sales & trading", path: "/sales"},
     {name: "Growth & profitability", path: "/growth"},
-    {name: "Commercial", path: "/commercial"},
     {name: "Operations", path: "/operations"},
     {name: "Data & methods", path: "/data"}
   ],
