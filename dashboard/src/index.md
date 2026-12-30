@@ -1,100 +1,143 @@
 ---
-title: Overview
+title: Company
+toc: false
 ---
 
 ```js
-import {rows, usd, usdShort, pct, pct0, num, day, dateAxis, moneyAxis, MONEY_MARGIN, shortDate, dataTable, pickable, drillHeader, productCell} from "./components/util.js";
-import {filterBar, applyFilters, filterLabel, byGrain, lastByGrain, perGrain, grainTip} from "./components/filters.js";
-const kpiAll = rows(await FileAttachment("data/kpi_daily.parquet").parquet()).filter((d) => d.company_rank != null || d.sales != null);
-const txAll = rows(await FileAttachment("data/transactions.parquet").parquet());
-const status = await FileAttachment("data/pipeline_status.json").json();
+import {usd, usdShort, num, pct0, shortDate, dateAxis, moneyAxis, MONEY_MARGIN} from "./components/util.js";
+const P = await FileAttachment("profile.json").json();
+const C = await FileAttachment("data/company.json").json();
+const photo = await FileAttachment("ceo.jpg").url();
+const first = C.first, last = C.last, now = C.latest;
+const change = (a, b) => (a && b ? (b / a >= 10 ? `×${num(b / a)}` : `${b >= a ? "+" : ""}${pct0(b / a - 1)}`) : "");
+const roles = {CEO: "Chief Executive", COO: "Operations", CFO: "Finance", CMO: "Marketing", CTO: "Technology"};
+const roleLabel = (r) => (roles[r] ? `${r} · ${roles[r]}` : r);
+const lineSum = d3.sum(C.lines, (d) => d.revenue);
+const busy = {b: "under construction", p: "producing", s: "selling", r: "researching"};
 ```
 
-```js
-// The bar or dot the reader clicked (null = nothing selected).
-const pick = Mutable(null);
-const setPick = (v) => (pick.value = v);
-```
+<section class="cover">
+  ${html`<img class="ceo" src=${photo} alt=${P.ceo_name}>`}
+  <div>
+    <p class="eyebrow">Company profile · ${P.realm}</p>
+    <h1>${P.company}</h1>
+    <p class="tagline">${P.tagline}</p>
+    <p class="who"><b>${P.ceo_name}</b><br>${P.ceo_title}</p>
+    <p class="facts">Founded ${P.founded} · Level ${now.level ?? "–"} (${now.level_name ?? ""}) · Credit rating ${now.credit_rating ?? "–"} · ${num(C.buildings.length)} buildings · ${num(C.leaders.length)} people on the management team</p>
+  </div>
+</section>
 
-# Company overview
+<blockquote class="letter">${P.letter.split(/\n\s*\n/).map((p) => html`<p>${p}</p>`)}<footer>— ${P.ceo_name}, ${P.ceo_title}</footer></blockquote>
 
-<div class="note">Daily figures from the game's own books for <b>Shrek X65W</b> (Sim Companies, Magnates realm). One game day closes at ~02:10 Warsaw time. Last collection: <b>${status.last_collection}</b>. Economy: <b>${kpiAll.at(-1)?.economy_phase ?? "–"}</b>. <b>Click any bar</b> to see the transactions behind it.</div>
+## At a glance
 
-```js
-const f = view(filterBar({days: kpiAll.map((d) => d.report_day)}));
-```
+<p class="hint">Latest closed game day, ${shortDate(last.day)}, compared with the first day on record, ${shortDate(first.day)}.</p>
 
-```js
-f, setPick(null); // a new filter clears the old selection
-```
-
-```js
-const kpi = applyFilters(kpiAll, f);
-const tx = applyFilters(txAll, f);
-const last = kpi.at(-1) ?? {}, first = kpi[0] ?? {};
-const g = f.grain;
-const kpiG = lastByGrain(kpi, g);
-const sum = (k) => d3.sum(kpi, (d) => d[k]);
-```
-
-
-<div class="grid grid-cols-4">
-  <div class="card"><h2>Rank (latest)</h2><span class="big">#${num(last.company_rank)}</span><br>${last.realm_active_companies ? `of ${num(last.realm_active_companies)} active companies (top ${d3.format(".1%")(last.company_rank / last.realm_active_companies)})` : ""}${first.company_rank && last.company_rank ? ` · ${num(first.company_rank - last.company_rank)} places in range` : ""}</div>
-  <div class="card"><h2>Company value</h2><span class="big">${usdShort(last.company_value)}</span><br>${last.company_value / first.company_value >= 10 ? `×${num(last.company_value / first.company_value)}` : pct(last.company_value / first.company_value - 1)} in range</div>
-  <div class="card"><h2>Net income (range)</h2><span class="big">${usdShort(sum("net_income"))}</span><br>margin ${pct0(sum("net_income") / sum("sales"))}</div>
-  <div class="card"><h2>Comprehensive income</h2><span class="big">${usdShort(sum("total_comprehensive_income"))}</span><br>incl. stock revaluation</div>
+<div class="autogrid glance">
+  <div class="card"><h2>Company value</h2><span class="big">${usdShort(last.company_value)}</span><br>${change(first.company_value, last.company_value)} since ${shortDate(first.day)}</div>
+  <div class="card"><h2>Rank</h2><span class="big">#${num(last.rank)}</span><br>up ${num(first.rank - last.rank)} places</div>
+  <div class="card"><h2>Level</h2><span class="big">${now.level ?? "–"}</span><br>${now.xp && now.xp_to_next_level ? `${pct0(now.xp / now.xp_to_next_level)} to level ${now.level + 1}` : ""}</div>
+  <div class="card"><h2>Cash</h2><span class="big">${usdShort(last.cash)}</span><br>stock ${usdShort(last.stock_value)} · debt ${usdShort(last.liabilities)}</div>
 </div>
+
+## What we do
+
+<p class="hint">Revenue and profit of the last 30 days, by line of business.</p>
+
+<div class="autogrid lines">
+${C.lines.map((l) => html`<div class="card"><h2>${l.line}</h2><span class="big">${usdShort(l.revenue)}</span><br>${pct0(l.revenue / lineSum)} of revenue · profit ${usdShort(l.profit)} (${pct0(l.profit / l.revenue)})<br><small>${num(l.deals)} sales</small></div>`)}
+</div>
+
+## Leadership
+
+<div class="autogrid people">
+${C.leaders.map((e) => html`<div class="card"><h2>${roleLabel(e.role)}</h2><b>${e.employee_name}</b><br><small>since ${shortDate(e.in_role_since)} · age ${e.age} · ${usd(e.daily_salary)}/day</small>
+  <div class="skills">${["coo", "cfo", "cmo", "cto"].map((k) => html`<span class="${e.role.toLowerCase() === k ? "own" : ""}">${k.toUpperCase()} ${e["skill_" + k]}</span>`)}</div></div>`)}
+</div>
+
+## Operations
+
+<p class="hint">Every building has a fixed number: type code plus the order it was built (numbers are never reused). Today:</p>
+
+<div class="buildings">${C.buildings.map((b) => html`<div class="bld ${b.is_busy ? "busy" : "idle"}"><b>${b.no}</b><span>${b.type}</span><small>level ${b.level} · ${b.is_busy ? busy[b.busy_with] ?? "busy" : "idle"}</small></div>`)}</div>
+
+---
+
+# Report
+
+<p class="hint">The numbers behind the company, from its own books.</p>
+
+## Our story so far
+
+<ol class="timeline">${C.story.map((s) => html`<li><time>${shortDate(s.day)}</time><b>${s.title}</b>${s.text ? html`<span>${s.text}</span>` : ""}</li>`)}</ol>
+
+## Performance
+
+```js
+const daily = C.daily.map((d) => ({...d, day: new Date(d.day)}));
+```
 
 <div class="grid grid-cols-2">
   <div class="card">${resize((width) => Plot.plot({
-    title: "Rank (lower is better)", subtitle: filterLabel(f), width, height: 260, marginLeft: 56,
-    x: dateAxis(width), y: {reverse: true, grid: true, label: null, tickFormat: (v) => d3.format(",")(v), ticks: 5},
-    marks: [Plot.lineY(kpiG, {x: "day", y: "company_rank", marker: true, tip: true, stroke: "#16424C"})]
-  }))}</div>
+    title: "Company value", width, height: 240, marginLeft: MONEY_MARGIN, x: dateAxis(width), y: moneyAxis({zero: true}),
+    marks: [Plot.areaY(daily, {x: "day", y: "company_value", fill: "#16424C", fillOpacity: 0.08}),
+            Plot.lineY(daily, {x: "day", y: "company_value", stroke: "#16424C", tip: true})]}))}</div>
   <div class="card">${resize((width) => Plot.plot({
-    title: "Company value", subtitle: filterLabel(f), width, height: 260, marginLeft: MONEY_MARGIN,
-    x: dateAxis(width), y: moneyAxis({zero: true}),
-    marks: [Plot.areaY(kpiG, {x: "day", y: "company_value", fill: "#16424C", fillOpacity: 0.08}),
-            Plot.lineY(kpiG, {x: "day", y: "company_value", marker: true, tip: true, stroke: "#16424C"})]
-  }))}</div>
+    title: "Rank (lower is better)", width, height: 240, marginLeft: 56, x: dateAxis(width),
+    y: {reverse: true, grid: true, label: null, tickFormat: (v) => d3.format(",")(v), ticks: 5},
+    marks: [Plot.lineY(daily, {x: "day", y: "rank", stroke: "#16424C", tip: true})]}))}</div>
 </div>
+
+<table class="report">
+  <thead><tr><th>Month</th><th>Sales</th><th>Net income</th><th>Margin</th><th>Value at month end</th><th>Rank at month end</th></tr></thead>
+  <tbody>${C.monthly.map((m) => html`<tr><td>${m.month}</td><td>${usd(m.sales)}</td><td>${usd(m.net_income)}</td><td>${pct0(m.net_income / m.sales)}</td><td>${usd(m.company_value)}</td><td>#${num(m.rank)}</td></tr>`)}</tbody>
+</table>
+
+## Partners
+
+<p class="hint">Largest contract partners of the last 30 days.</p>
 
 <div class="grid grid-cols-2">
-  <div class="card">${resize((width) => pickable(Plot.plot({
-    title: `Net income vs. stock revaluation ${perGrain(g)}`, subtitle: "click a bar for its transactions", width, height: 260, marginLeft: MONEY_MARGIN,
-    x: dateAxis(width), y: moneyAxis(), color: {legend: true, domain: ["Net income", "Revaluation (OCI)"], range: ["#2f855a", "#c05621"]},
-    marks: [Plot.rectY([...byGrain(kpi, g, "net_income", () => "Net income", () => ({kind: "Net income"})),
-                        ...byGrain(kpi, g, "other_comprehensive_income", () => "OCI", () => ({kind: "Revaluation (OCI)"}))],
-              {x: "day", interval: g, y: "v", fill: "kind", inset: 1, tip: true, title: (d) => grainTip(d, d.kind, usd(d.v))}), Plot.ruleY([0])]
-  }), setPick))}</div>
-  <div class="card">${resize((width) => pickable(Plot.plot({
-    title: `Where the sales came from, ${perGrain(g)}`, subtitle: "click a bar for those sales", width, height: 260, marginLeft: MONEY_MARGIN,
-    x: dateAxis(width), y: moneyAxis(), color: {legend: true, domain: ["Contracts", "Stores"], range: ["#2b6cb0", "#2f855a"]},
-    marks: [Plot.rectY([...byGrain(kpi, g, "contract_sales", () => "c", () => ({kind: "Contracts", category: "contract"})),
-                        ...byGrain(kpi, g, "retail_revenue", () => "s", () => ({kind: "Stores", category: "sales"}))],
-              {x: "day", interval: g, y: "v", fill: "kind", inset: 1, tip: true, title: (d) => grainTip(d, d.kind, usd(d.v))}), Plot.ruleY([0])]
-  }), setPick))}</div>
+${["buy", "sell"].map((dir) => html`<div class="card"><h2>${dir === "buy" ? "We buy from" : "We sell to"}</h2><table class="report"><tbody>
+  ${C.partners.filter((p) => p.direction === dir).map((p) => html`<tr><td>${p.partner_name}</td><td>${num(p.deals)} deals</td><td>${usd(p.amount)}</td></tr>`)}</tbody></table></div>`)}
 </div>
 
-```js
-const drill = pick == null ? [] : tx.filter((d) => d.report_day >= pick.report_day && d.report_day <= (pick.report_day_to ?? pick.report_day) &&
-  (!pick.category || (d.category === pick.category && (pick.category !== "contract" || d.side === "sell"))));
-display(pick == null
-  ? html`<p class="hint">Nothing selected. Click a bar in the two charts above to list its transactions here.</p>`
-  : html`<div class="card">${drillHeader(`${pick.kind} · ${pick.report_day}${pick.report_day_to && pick.report_day_to !== pick.report_day ? " – " + pick.report_day_to : ""} · ${num(drill.length)} transactions · total ${usd(d3.sum(drill, (d) => d.amount))}`, () => setPick(null))}
-    ${dataTable(drill, {filename: `transactions-${pick.report_day}`,
-      columns: ["ts", "category", "side", "partner_name", "resource_name", "quality", "amount", "description"],
-      header: {ts: "Time", category: "Type", side: "Side", partner_name: "Partner", resource_name: "Product", quality: "Q", amount: "Amount", description: "Description"},
-      format: {ts: shortDate, amount: usd, resource_name: productCell}, sort: "amount", reverse: true, rows: 12})}</div>`);
-```
+## Financials
 
-## Day by day
+<div class="grid grid-cols-2">
+  <div class="card"><h2>Balance sheet · ${shortDate(last.day)}</h2><table class="report"><tbody>
+    <tr><td>Cash</td><td>${usd(last.cash)}</td></tr>
+    <tr><td>Receivables</td><td>${usd(last.receivables)}</td></tr>
+    <tr><td>Stock (market value)</td><td>${usd(last.stock_value)}</td></tr>
+    <tr><td>Buildings</td><td>${usd(last.buildings_value)}</td></tr>
+    <tr><td>Liabilities</td><td>−${usd(last.liabilities)}</td></tr>
+    <tr class="total"><td>Company value</td><td>${usd(last.company_value)}</td></tr></tbody></table></div>
+  <div class="card"><h2>That day's results</h2><table class="report"><tbody>
+    <tr><td>Sales</td><td>${usd(last.sales)}</td></tr>
+    <tr><td>Cost of goods</td><td>−${usd(last.cost_of_goods)}</td></tr>
+    <tr class="total"><td>Net profit</td><td>${usd(last.net_profit)}</td></tr>
+    <tr><td>Cash in / out</td><td>${usd(last.cash_in)} / ${usd(last.cash_out)}</td></tr>
+    <tr><td>Books reconciled</td><td>${num(C.recon.ok)} of ${num(C.recon.days)} days match the game's statements</td></tr></tbody></table></div>
+</div>
 
-```js
-dataTable(kpi, {filename: "daily-kpis",
-  columns: ["report_day", "company_rank", "company_value", "sales", "net_income", "gross_margin", "contracts", "contract_profit", "retail_margin", "top3_partner_share"],
-  header: {report_day: "Day", company_rank: "Rank", company_value: "Value", sales: "Sales", net_income: "Net income", gross_margin: "Gross margin", contracts: "Contracts", contract_profit: "Contract profit", retail_margin: "Store margin", top3_partner_share: "Top-3 partner share"},
-  format: {report_day: shortDate, company_value: usd, sales: usd, net_income: usd, contract_profit: usd, gross_margin: pct0, retail_margin: pct0, top3_partner_share: pct0, company_rank: num},
-  sort: "report_day", reverse: true
-})
-```
+## How this report is built
+
+<div class="pipeline">
+  <div><b>1 · Collect</b><span>A read-only browser script saves the game's own statements and ledger once a day (${num(C.status.collection_days)} days so far, last ${C.status.last_collection}).</span></div>
+  <div><b>2 · Store</b><span>Files land in a public GitHub repository; public simcotools.com data is added by GitHub Actions.</span></div>
+  <div><b>3 · Model</b><span>DuckDB + dbt turn them into 7 clean tables, with automated tests that reconcile every day against the game's books.</span></div>
+  <div><b>4 · Publish</b><span>This static site (Observable Framework) is rebuilt on every upload and hosted on GitHub Pages.</span></div>
+</div>
+
+## Explore the data
+
+<div class="explore">
+  <a href="./sql"><b>Database & SQL</b><span>Every table, how they connect, sample rows — and a console to run your own queries.</span></a>
+  <a href="./performance"><b>Daily performance</b><span>Day-by-day KPIs with filters and drill-down.</span></a>
+  <a href="./trading"><b>Trading</b><span>Every contract and exchange deal.</span></a>
+  <a href="./partners"><b>Partners</b><span>Who we buy from and sell to.</span></a>
+  <a href="./retail"><b>Stores</b><span>Retail sales and margins.</span></a>
+  <a href="./production"><b>Production & buildings</b><span>Production runs and building activity.</span></a>
+  <a href="./capital"><b>Capital & costs</b><span>Cash, stock, executives, bonds, overheads.</span></a>
+  <a href="./quality"><b>Data quality</b><span>Test results, missing days, reconciliation.</span></a>
+</div>

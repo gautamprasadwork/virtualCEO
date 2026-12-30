@@ -121,7 +121,7 @@ Key: `company_id` + `day`.
 | Income statement | `sales`, `cost_of_goods`, `net_profit`, `stock_revaluation` |
 | Cash flow | `cash_in`, `cash_out`, `net_cash_flow` |
 | Bonds and building | `bonds_sold`, `bond_interest_paid`, `construction_spend` |
-| Bonuses | `admin_overhead_pct` (accounting overhead), `sales_speed_bonus_pct` (game total: base + executives), `production_speed_bonus_pct` |
+| Bonuses | `admin_overhead_pct` (accounting overhead), `sales_speed_bonus_pct` (base only, without executives), `production_speed_bonus_pct` |
 | Counts | `workers`, `employees`, `employees_daily_salary`, `buildings`, `warehouse_value` |
 | Economy | `economy_phase` (when the day closed), `realm_active_companies`, `realm_companies_value`, `realm_buildings` |
 

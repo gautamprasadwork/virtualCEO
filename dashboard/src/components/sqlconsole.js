@@ -26,6 +26,8 @@ export async function openDatabase(DuckDBClient, manifest, onProgress = () => {}
     const buf = await (await fetch(manifest.base + t.file)).arrayBuffer();
     await db._db.registerFileBuffer(t.file, new Uint8Array(buf));
     await db.query(`create or replace view "${t.schema}"."${t.table}" as select * from read_parquet('${t.file}')`);
+    // simple name too: `trade` works as well as `game.trade`
+    await db.query(`create or replace view "${t.table}" as select * from read_parquet('${t.file}')`);
     onProgress(++done, manifest.tables.length);
   }));
   return db;
@@ -142,4 +144,32 @@ export function schemaBrowser(manifest, ed) {
   const adv = [...bySchema].filter(([, ts]) => ts[0].advanced);
   return html`<div class="schema-browser">${main.map(section)}
     ${adv.length ? html`<details class="advanced"><summary><b>Advanced:</b> the engine-room layers (${adv.map(([s]) => s).join(", ")})</summary>${adv.map(section)}</details>` : ""}</div>`;
+}
+
+/** Every published table as a card: what one row is, its columns, and 3 sample rows.
+ *  Open by default; "Collapse all / Expand all" folds them. Clicking a name puts a preview query in the editor. */
+export function tableCards(manifest, ed) {
+  const groups = [["game", "Data tables", "one row = one thing; join on columns with the same name"],
+                  ["reporting", "Reports", "ready-made answers built on the data tables"]];
+  const card = (t) => {
+    const link = html`<a href="#sql" title="Put a preview query in the editor">${t.table}</a>`;
+    link.onclick = () => ed.setQuery(`select *\nfrom ${t.table}\nlimit 100;`);
+    const desc = new Map(t.columns.map((c) => [c.name, c.description]));
+    return html`<details class="tcard" open><summary>${link} <small>${t.rows.toLocaleString()} rows · ${t.columns.length} columns</small>${t.description ? html`<div class="desc">${t.description}</div>` : ""}</summary>
+      <div class="tcols">${t.columns.map((c) => html`<div title="${desc.get(c.name) ?? ""}"><code>${c.name}</code> <span class="type">${c.type.toLowerCase().replace(/\(.*\)/, "")}</span>${desc.get(c.name) ? html`<span class="cdesc">${desc.get(c.name)}</span>` : ""}</div>`)}</div>
+      ${t.sample?.length ? html`<div class="sample"><div class="sample-scroll"><table><thead><tr>${t.columns.map((c) => html`<th>${c.name}</th>`)}</tr></thead>
+        <tbody>${t.sample.map((r) => html`<tr>${r.map((v) => html`<td>${v == null ? "" : String(v).slice(0, 40)}</td>`)}</tr>`)}</tbody></table></div></div>` : ""}
+    </details>`;
+  };
+  const toggle = html`<button class="csv-button">Collapse all</button>`;
+  const root = html`<div class="schema-browser">${toggle}${groups.map(([schema, title, note]) => {
+    const ts = manifest.tables.filter((t) => t.schema === schema);
+    return ts.length ? html`<h3>${title} <small>${ts.length} · ${note}</small></h3>${ts.map(card)}` : "";
+  })}</div>`;
+  toggle.onclick = () => {
+    const open = toggle.textContent === "Expand all";
+    root.querySelectorAll("details.tcard").forEach((d) => (d.open = open));
+    toggle.textContent = open ? "Collapse all" : "Expand all";
+  };
+  return root;
 }

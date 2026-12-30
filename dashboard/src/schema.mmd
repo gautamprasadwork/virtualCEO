@@ -1,0 +1,54 @@
+erDiagram
+    companies ||--o{ company_profile : "company_id"
+    companies ||--o{ employees : "company_id"
+    companies ||--o{ buildings : "company_id"
+    companies ||--o{ stock : "company_id"
+    companies ||--o{ trade : "partner_id"
+    products ||--o{ stock : "product_id"
+    products ||--o{ trade : "product_id"
+    products ||--o{ buildings : "selling_product_id"
+    companies {
+        bigint company_id PK
+        varchar company_name
+        varchar role
+    }
+    company_profile {
+        bigint company_id FK
+        date day PK
+        decimal company_value
+        int rank
+        decimal net_profit
+    }
+    employees {
+        date day PK
+        bigint employee_id PK
+        varchar role
+    }
+    buildings {
+        date day PK
+        bigint building_id PK
+        varchar building_type_name
+        int level
+    }
+    stock {
+        date day PK
+        int product_id PK
+        int quality PK
+        decimal quantity
+        decimal total_value
+    }
+    trade {
+        bigint transaction_id PK
+        timestamp time
+        varchar channel
+        varchar direction
+        decimal amount
+        bigint partner_id FK
+        int product_id FK
+        decimal profit
+    }
+    products {
+        int product_id PK
+        varchar product_name
+        list recipe
+    }

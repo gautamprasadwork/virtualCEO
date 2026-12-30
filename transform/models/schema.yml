@@ -93,7 +93,7 @@ models:
       - {name: bond_interest_paid, description: "Interest paid on your bonds that day."}
       - {name: construction_spend, description: "Spent on construction that day."}
       - {name: admin_overhead_pct, description: "Administration (accounting) overhead in %."}
-      - {name: sales_speed_bonus_pct, description: "Total sales speed bonus in % as the game reports it (from 22 Dec)."}
+      - {name: sales_speed_bonus_pct, description: "Base sales speed bonus in % (the game total WITHOUT executives; from 22 Dec)."}
       - {name: production_speed_bonus_pct, description: "Total production speed bonus in % (from 22 Dec)."}
       - {name: workers, description: "Workers in your buildings (simcotools.com)."}
       - {name: employees, description: "Number of employees (executives) that day; detail in employees."}
