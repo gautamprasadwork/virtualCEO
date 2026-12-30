@@ -1,9 +1,0 @@
-import sys, os
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "..", "loaders"))
-from export import emit
-
-emit("""
-select s.day as snapshot_date, s.product_id as resource_id, p.product_name as resource_name, p.sector,
-       s.quality, s.quantity, s.total_value as cost_value, s.unit_cost
-from game.stock s left join game.products p using (product_id)
-""")

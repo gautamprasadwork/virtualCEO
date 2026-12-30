@@ -31,7 +31,7 @@ with s as (
   select t.*, p.sold_in from game.trade t left join game.products p using (product_id)
   where t.movement_type = 'trade' and t.direction = 'sell' and t.day >= {last30}
 )
-select case when channel = 'store' then 'Retail · ' || coalesce(sold_in, 'stores')
+select case when channel = 'store' then 'Retail (' || coalesce(sold_in, 'stores') || ')'
             when sold_in = 'Sales offices' then 'Aerospace wholesale'
             when sold_in in ('Xmas market', 'Halloween market', 'Beach market', 'Spring market') then 'Seasonal goods wholesale'
             else 'Other wholesale' end as line,
@@ -62,7 +62,7 @@ add(first.get("day"), "First day on record", f"Value ${first.get('company_value'
 for r in q("""select day, level, lag(level) over (order by day) as prev from game.company_profile where level is not null"""):
     if r["prev"] is not None and r["level"] > r["prev"]: add(r["day"], f"Reached level {r['level']}", "", "level")
 for r in q(f"""
-with s as (select t.day, case when t.channel = 'store' then 'Retail · ' || coalesce(p.sold_in, 'stores')
+with s as (select t.day, case when t.channel = 'store' then 'Retail (' || coalesce(p.sold_in, 'stores') || ')'
                               when p.sold_in = 'Sales offices' then 'Aerospace wholesale'
                               when p.sold_in in ('Xmas market', 'Halloween market', 'Beach market', 'Spring market') then 'Seasonal goods wholesale'
                               else 'Other wholesale' end as line

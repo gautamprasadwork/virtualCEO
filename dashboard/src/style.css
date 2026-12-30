@@ -169,3 +169,13 @@ details.full-report > summary small { color: var(--theme-foreground-muted); }
 .kpi b { font-size: 22px; }
 .track { grid-auto-columns: minmax(92px, 1fr); }
 .stop-title { font-size: 12px; }
+/* ---- story pages */
+.takeaways { border-left: 4px solid #F4B942; background: #FFFBF0; border-radius: 0 8px 8px 0; padding: 8px 14px; margin: .4rem 0 1.2rem; max-width: 980px; }
+.takeaways p { margin: 4px 0; font-size: 15.5px; line-height: 1.45; max-width: none; }
+.next { display: flex; justify-content: space-between; align-items: center; margin: 2rem 0 1rem; padding-top: 1rem; border-top: 1px solid var(--theme-foreground-faint); font-family: var(--sans-serif); }
+.next a { text-decoration: none; color: var(--theme-foreground-muted); }
+.next a.go { background: #16424C; color: #fff; padding: 8px 16px; border-radius: 8px; font-weight: 600; }
+.kpis.trust { margin: .5rem 0 1rem; }
+.kpi svg { margin-top: 4px; display: block; }
+.detail .card h2 { display: flex; align-items: center; }
+form label { font-family: var(--sans-serif); }

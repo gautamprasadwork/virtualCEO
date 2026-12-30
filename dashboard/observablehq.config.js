@@ -8,21 +8,15 @@ export default {
   base: "/virtualCEO/",
   style: "style.css",
   pages: [
-    {name: "Company", path: "/"},
-    {name: "Explore the data", open: true, pages: [
-      {name: "Database & SQL", path: "/sql"},
-      {name: "Daily performance", path: "/performance"},
-      {name: "Trading", path: "/trading"},
-      {name: "Partners", path: "/partners"},
-      {name: "Stores", path: "/retail"},
-      {name: "Production & buildings", path: "/production"},
-      {name: "Capital & costs", path: "/capital"},
-      {name: "Data quality", path: "/quality"}
-    ]}
+    {name: "Executive summary", path: "/"},
+    {name: "Growth & profitability", path: "/growth"},
+    {name: "Commercial", path: "/commercial"},
+    {name: "Operations", path: "/operations"},
+    {name: "Data & methods", path: "/data"}
   ],
   head: `<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2064%2064%22%3E%3Crect%20x%3D%222%22%20y%3D%222%22%20width%3D%2260%22%20height%3D%2260%22%20rx%3D%2214%22%20fill%3D%22%23123A43%22/%3E%3Cg%20stroke%3D%22%23F4B942%22%20stroke-width%3D%229%22%3E%3Cline%20x1%3D%2218%22%20y1%3D%2216%22%20x2%3D%2246%22%20y2%3D%2248%22/%3E%3Cline%20x1%3D%2246%22%20y1%3D%2216%22%20x2%3D%2218%22%20y2%3D%2248%22/%3E%3C/g%3E%3C/svg%3E">`,
-  header: `<div class="brand">${LOGO}<div><b>Shrek X65W</b><span>company profile & daily report</span></div></div>`,
-  footer: "virtualCEO · automated reporting on a Sim Companies business · game exports → DuckDB/dbt → Observable Framework · icons: Lucide (ISC)",
+  header: `<div class="brand">${LOGO}<div><b>Shrek X65W</b><span>virtualCEO · automated business reporting</span></div></div>`,
+  footer: "virtualCEO · data: Sim Companies exports + simcotools.com · stack: DuckDB, dbt, Observable Framework, GitHub Actions · outline icons: Lucide (ISC)",
   toc: false,
   pager: false
 };

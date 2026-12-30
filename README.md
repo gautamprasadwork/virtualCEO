@@ -93,14 +93,11 @@ Every page works for any product (trees today, rockets or BFRs tomorrow): produc
 
 | Page | Questions it answers |
 |---|---|
-| Overview | How are rank and company value moving? How much of profit is real vs. stock revaluation? |
-| Trading | Which products and deals make money? What does each purchase earn, and how long is stock held? Contracts and exchange trades |
-| Partners | Who do I depend on (Pareto, top-3 share)? Who is supplier and customer at once? Who sold to me cheapest? |
-| Stores | Store sales for any product: profit per unit and margin by product and quality, day by day |
-| Production & buildings | What my buildings made and what it cost; construction spend and finished upgrades by building type; the full product catalogue with recipes |
-| Capital & costs | Cash vs. receivables vs. stock, write-downs, overheads, executive team, bonds and interest, other money in and out by type |
-| Data & SQL | Run your own SQL on every table, in the browser (DuckDB-WASM); 12 example queries; table and column docs |
-| Data quality | Test results, reconciliation table, data freshness |
+| Executive summary | How is the company doing? KPIs with trends, key takeaways, revenue mix, milestones |
+| Growth & profitability | Where did the company value come from? Value bridge, weekly sales and margins, cash vs. stock |
+| Commercial | What makes money, and with whom? Margin-vs-revenue per product, revenue by line, customer concentration, product drill-down |
+| Operations | Are the assets working? Buildings map, utilisation, progress to next level, running costs, leadership |
+| Data & methods | Can the numbers be trusted? Reconciliation and tests, pipeline, data model, in-browser SQL on every table |
 
 On every page:
 
