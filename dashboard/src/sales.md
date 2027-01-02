@@ -11,7 +11,7 @@ const deals = await FileAttachment("data/deals.json").json();
 
 <div class="ck-title">
   <h1>Sales & trading</h1>
-  <p>Every sale and purchase, deal by deal. All visuals are linked: click a bar, bubble, cell or drag across days, and the whole page filters. Ctrl-click to pick several; Esc clears.</p>
+  <p>Every sale and purchase, deal by deal, in four tabs that share one set of filters. Click any tile, bar, slice, cell or day and every visual on every tab filters with it. Ctrl-click to pick several; Esc clears.</p>
 </div>
 
 ```js

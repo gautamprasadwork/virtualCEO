@@ -94,7 +94,7 @@ Every page works for any product (trees today, rockets or BFRs tomorrow): produc
 | Page | Questions it answers |
 |---|---|
 | Executive summary | How is the company doing? KPIs with trends, key takeaways, revenue mix, milestones |
-| Sales & trading | Interactive cross-filter dashboard (Power BI style) over every deal: slicers, KPIs vs. prior period, daily trend with date brush, business lines, products (revenue vs. margin), customers/suppliers, channel, quality, weekday-by-hour heatmap, deal table with CSV export. Every visual filters every other; the view is saved in the link |
+| Sales & trading | Power BI-style dashboard over every deal, four tabs sharing one set of filters. **Overview:** KPIs vs. prior period, daily trend with date brush, profit calendar, business-line donut, products bubble chart, channel, quality, weekday-by-hour heatmap. **Profit breakdown:** treemap, waterfall and day-by-product stacked chart of where the profit came from, plus a product league table; pick a product for its totals and every trade. **Customers:** regular buyers (same product on ≥3 different days), when they buy, customer-to-product flow. **Deals:** full table with CSV export. Custom From/To period; every visual filters every other; the view is saved in the link |
 | Growth & profitability | Where did the company value come from? Value bridge, weekly sales and margins, cash vs. stock |
 | Operations | Are the assets working? Buildings map, utilisation, progress to next level, running costs, leadership |
 | Data & methods | Can the numbers be trusted? Reconciliation and tests, pipeline, data model, in-browser SQL on every table |
